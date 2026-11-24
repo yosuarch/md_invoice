@@ -16,7 +16,7 @@ $filtered = array_filter($filters) !== [];
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'deliveries', 
     'title'    => lang('Deliveries.deliveries'),
     'subtitle' => $customer !== null ? lang('Deliveries.listTo', [up($customer['cl_organization_name'])]) : lang('Deliveries.listSubtitle'),
     'actions'  => user_can('invoices.view') ? '<a href="' . site_url('invoices?status=to_ship') . '" class="btn btn-outline-primary"><i class="bi bi-box-seam me-1"></i>' . esc(lang('Deliveries.invoicesToShip')) . '</a>' : '',

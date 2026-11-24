@@ -31,6 +31,10 @@ return [
     'updated'         => 'Product {0} updated.',
     'deleted'         => 'Product {0} deleted.',
     'notFound'        => 'Product not found.',
+    'activate'        => 'Activate',
+    'deactivate'      => 'Deactivate',
+    'activated'       => 'Product {0} is active: it can be chosen on documents.',
+    'deactivated'     => 'Product {0} is inactive: hidden from the document pickers.',
     'inUseDelete'     => 'This product is used on documents. Set it to inactive instead.',
 
     // Variants
@@ -59,4 +63,6 @@ return [
     'minPrice' => 'Minimum price',
     'minPriceShort' => 'Min. price',
     'minPriceHelp' => 'Optional, excl. tax. Proposal / invoice lines below it (after discount) need an administrator. Variants may have their own minimum.',
+    'category' => 'Category',
+    'noCategory' => '- No category -',
 ];

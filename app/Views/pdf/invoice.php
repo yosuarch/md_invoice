@@ -37,7 +37,11 @@ $notes    = array_values(array_filter(array_map('trim', preg_split('/\R/', (stri
     'Jatuh tempo'   => $isDraft ? '-' : format_date_id($invoice['due_date']),
     'Ref. Penawaran' => (string) ($invoice['proposal_number'] ?? ''),
     'No. SPK'       => (string) ($agreement['agreement_number'] ?? ''),
+    'No. Kontrak'   => (string) ($contractNumber ?? ''),
+    'Termin'        => ! empty($stage) ? $stage['stage_no'] . ' · ' . up($stage['title']) . ' (' . rtrim(rtrim(number_format((float) $stage['percent'], 2, ',', '.'), '0'), ',') . '%)' : '',
+    'Surat pesanan' => (string) ($agreement['customer_reference'] ?? ''),
     'Sumber dana'   => (string) ($invoice['funding_source_name'] ?? ''),
+    'Ref. ARKAS/RAB' => (string) ($invoice['budget_reference'] ?? ''),
 ]]) ?>
 
 <?= pdf_part('parties', [

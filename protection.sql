@@ -1,6 +1,3 @@
-
--- CodeIgniter v4.7.6 Command Line Tool - Server Time: 2026-11-23 13:09:09 UTC+08:00
-
 -- de'makmur invoicing: protection triggers
 -- Run as a user with the TRIGGER privilege on the application database.
 DROP TRIGGER IF EXISTS `trg_audit_log_no_update`;
@@ -114,6 +111,30 @@ DELIMITER ;
 DROP TRIGGER IF EXISTS `trg_prev_no_delete`;
 DELIMITER //
 CREATE TRIGGER `trg_prev_no_delete` BEFORE DELETE ON `proposal_revision` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'proposal revisions are append-only'; END IF; END //
+DELIMITER ;
+DROP TRIGGER IF EXISTS `trg_ppa_no_update`;
+DELIMITER //
+CREATE TRIGGER `trg_ppa_no_update` BEFORE UPDATE ON `proposal_price_approval` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'price approvals are append-only'; END IF; END //
+DELIMITER ;
+DROP TRIGGER IF EXISTS `trg_ppa_no_delete`;
+DELIMITER //
+CREATE TRIGGER `trg_ppa_no_delete` BEFORE DELETE ON `proposal_price_approval` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'price approvals are append-only'; END IF; END //
+DELIMITER ;
+DROP TRIGGER IF EXISTS `trg_add_no_update`;
+DELIMITER //
+CREATE TRIGGER `trg_add_no_update` BEFORE UPDATE ON `agreement_addendum` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SPK addenda are append-only'; END IF; END //
+DELIMITER ;
+DROP TRIGGER IF EXISTS `trg_add_no_delete`;
+DELIMITER //
+CREATE TRIGGER `trg_add_no_delete` BEFORE DELETE ON `agreement_addendum` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SPK addenda are append-only'; END IF; END //
+DELIMITER ;
+DROP TRIGGER IF EXISTS `trg_cadd_no_update`;
+DELIMITER //
+CREATE TRIGGER `trg_cadd_no_update` BEFORE UPDATE ON `contract_addendum` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Contract addenda are append-only'; END IF; END //
+DELIMITER ;
+DROP TRIGGER IF EXISTS `trg_cadd_no_delete`;
+DELIMITER //
+CREATE TRIGGER `trg_cadd_no_delete` BEFORE DELETE ON `contract_addendum` FOR EACH ROW BEGIN IF TRUE THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Contract addenda are append-only'; END IF; END //
 DELIMITER ;
 DROP TRIGGER IF EXISTS `trg_att_no_delete`;
 DELIMITER //

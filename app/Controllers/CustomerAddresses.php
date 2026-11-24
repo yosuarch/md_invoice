@@ -143,15 +143,6 @@ class CustomerAddresses extends BaseController
      */
     private function regionOptions(array $address): array
     {
-        $regions  = new RegionModel();
-        $province = (string) old('province', $address['province'] ?? '', false);
-        $code     = $province !== '' ? $regions->provinceCode($province) : null;
-        $cityCode = $code !== null ? $regions->childCode($code, (string) old('city', $address['city'] ?? '', false)) : null;
-
-        return [
-            'provinces' => $regions->provinces(),
-            'cities'    => $code !== null ? $regions->children($code) : [],
-            'districts' => $cityCode !== null ? $regions->children($cityCode) : [],
-        ];
+        return (new RegionModel())->formOptions((string) old('province', $address['province'] ?? '', false), (string) old('city', $address['city'] ?? '', false));
     }
 }

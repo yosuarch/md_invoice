@@ -5,6 +5,8 @@
  * @var list<array<string, mixed>> $events    Tracking timeline, newest first.
  * @var array<string, mixed>       $flow      Order tracker (App\Services\OrderFlow).
  * @var bool                       $canManage
+ * @var list<array<string, mixed>> $dropship     PurchaseOrderService::dropshipForDelivery() (purchases.view).
+ * @var list<array<string, mixed>> $dropReceipts Vendor receipts already recorded from this note.
  */
 
 use App\Models\DeliveryEventModel;
@@ -117,15 +119,15 @@ $eventIcons = [
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-white fw-semibold"><?= lang('Deliveries.goods') ?></div>
             <div class="table-responsive">
-                <table class="table table-striped align-middle mb-0">
+                <table class="table table-striped align-middle mb-0 table-lines">
                     <thead class="table-light small">
                         <tr><th class="ps-3">#</th><th><?= lang('App.description') ?></th><th class="text-end"><?= lang('Invoices.invoiced') ?></th><th class="text-end pe-3"><?= lang('Deliveries.inThisDelivery') ?></th></tr>
                     </thead>
                     <tbody>
                         <?php foreach ($items as $i => $item) : ?>
                             <tr>
-                                <td class="ps-3 small text-body-secondary"><?= $i + 1 ?></td>
-                                <td><?= esc(up($item['item_title'])) ?><div class="small text-body-secondary"><?= esc($item['pl_sku'] ?? '') ?></div></td>
+                                <td class="ps-3 small text-body-secondary line-no"><?= $i + 1 ?></td>
+                                <td class="line-title"><?= esc(up($item['item_title'])) ?><div class="small text-body-secondary"><?= esc($item['pl_sku'] ?? '') ?></div></td>
                                 <td class="text-end small text-nowrap"><?= esc(format_qty($item['invoiced_quantity'])) ?> <?= esc($item['unit_code']) ?></td>
                                 <td class="text-end text-nowrap pe-3 fw-semibold"><?= esc(format_qty($item['quantity'])) ?> <?= esc($item['unit_code']) ?></td>
                             </tr>
@@ -134,6 +136,34 @@ $eventIcons = [
                 </table>
             </div>
         </div>
+        <?php if ($dropship !== [] || $dropReceipts !== []) : ?>
+            <div class="card shadow-sm mb-3 border-info">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-truck me-1"></i><?= lang('Purchases.dropshipTitle') ?> <span class="badge bg-light text-body-secondary border fw-normal"><?= lang('Purchases.internal') ?></span></div>
+                <div class="card-body small">
+                    <?php foreach ($dropReceipts as $r) : ?>
+                        <div class="mb-1"><i class="bi bi-check2-circle text-success me-1"></i><?= esc(lang('Purchases.dropshipDone', [format_date($r['received_on'])])) ?>
+                            <a href="<?= site_url('purchase-orders/' . $r['po_id']) ?>" class="font-monospace"><?= esc($r['po_number']) ?></a></div>
+                    <?php endforeach ?>
+                    <?php if ($dropship !== []) : ?>
+                        <p class="text-body-secondary mb-2"><?= lang('Purchases.dropshipHelp') ?></p>
+                        <?php foreach ($dropship as $g) : ?>
+                            <div class="mb-2">
+                                <a href="<?= site_url('purchase-orders/' . $g['po']['id']) ?>" class="fw-semibold font-monospace"><?= esc($g['po']['po_number']) ?></a> · <?= esc(up($g['po']['vd_name'])) ?>
+                                <ul class="mb-0">
+                                    <?php foreach ($g['lines'] as $l) : ?><li><?= esc(up($l['title'])) ?>: <?= esc(format_qty($l['qty'])) ?> <?= esc($l['unit']) ?></li><?php endforeach ?>
+                                </ul>
+                            </div>
+                        <?php endforeach ?>
+                        <?php if (user_can('purchases.receive')) : ?>
+                            <form method="post" action="<?= site_url("deliveries/{$did}/vendor-receipt") ?>" data-confirm="<?= esc(lang('Purchases.dropshipConfirm'), 'attr') ?>">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn-sm btn-success" <?= tip('dropshipReceipt') ?>><i class="bi bi-box-arrow-in-down me-1"></i><?= lang('Purchases.dropshipButton') ?></button>
+                            </form>
+                        <?php endif ?>
+                    <?php endif ?>
+                </div>
+            </div>
+        <?php endif ?>
     </div>
 </div>
 
@@ -142,7 +172,7 @@ $eventIcons = [
 <?php if ($isOpen && $canManage) : ?>
     <?php if ($preparing) : ?>
         <div class="modal fade" id="shipped-modal" tabindex="-1" aria-labelledby="shipped-modal-title" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
                 <form class="modal-content" action="<?= site_url("deliveries/{$did}/shipped") ?>" method="post">
                     <?= csrf_field() ?>
                     <div class="modal-header">
@@ -180,7 +210,7 @@ $eventIcons = [
         </div>
     <?php endif ?>
         <div class="modal fade" id="track-modal" tabindex="-1" aria-labelledby="track-modal-title" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
                 <form class="modal-content" action="<?= site_url("deliveries/{$did}/track") ?>" method="post">
                     <?= csrf_field() ?>
                     <div class="modal-header">

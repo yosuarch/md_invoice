@@ -18,7 +18,7 @@ $periods = ['monthly' => lang('Settings.periodMonthly'), 'yearly' => lang('Setti
 
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 table-stack">
             <thead class="table-dark">
                 <tr><th><?= lang('Settings.document') ?></th><th><?= lang('Settings.format') ?></th><th><?= lang('Settings.counterRestarts') ?></th><th><?= lang('Settings.nextNumberCol') ?></th><th></th></tr>
             </thead>

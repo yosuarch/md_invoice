@@ -67,4 +67,5 @@ return [
     'noPerson' => '- Tidak ada orang tertentu -',
     'noDoc' => '- Tidak ada -',
     'planned' => 'direncanakan',
+    'type_TASK' => 'Tugas',
 ];

@@ -31,6 +31,8 @@ final class DocumentVerification
         'KW'   => 'Kwitansi',
         'DO'   => 'Surat Jalan',
         'BAST' => 'Berita Acara Serah Terima',
+        'KTR'  => 'Surat Perjanjian / Kontrak',
+        'TRM'  => 'Berita Acara Pekerjaan (termin)',
     ];
 
     /** Crockford Base32 alphabet (no I, L, O, U). */

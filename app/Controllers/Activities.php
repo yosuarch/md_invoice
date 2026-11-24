@@ -7,7 +7,6 @@ namespace App\Controllers;
 use App\Models\ActivityModel;
 use App\Models\CustomerContactModel;
 use App\Services\ActivityService;
-use App\Services\UserService;
 use App\Services\ValidationFailed;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -37,7 +36,7 @@ class Activities extends BaseController
             'q'    => trim((string) $this->request->getGet('q')),
         ];
         $model = new ActivityModel();
-        $query = $this->scope()->activities($model->withDetails());
+        $query = $this->scope()->activities($model->withDetails())->where('crm_activity.customer_id IS NOT NULL', null, false); // personal tasks: see Tasks
         $today = date('Y-m-d');
 
         match ($filters['view']) {
@@ -68,7 +67,7 @@ class Activities extends BaseController
             'activities' => $query->paginate(30),
             'pager'      => $model->pager,
             'filters'    => $filters,
-            'users'      => UserService::activeOptions(),
+            'users'      => ActivityService::assigneeOptions($this->userId()),
         ]);
     }
 
@@ -111,7 +110,7 @@ class Activities extends BaseController
         return view('activities/form', [
             'activity' => $activity,
             'contacts' => (new CustomerContactModel())->forCustomer((int) $activity['customer_id']),
-            'users'    => UserService::activeOptions(),
+            'users'    => ActivityService::assigneeOptions($this->userId(), $activity['assigned_to'] === null ? null : (int) $activity['assigned_to']),
             'returnTo' => $this->returnTo((int) $activity['customer_id']),
         ]);
     }
@@ -228,7 +227,7 @@ class Activities extends BaseController
     {
         $activity = (new ActivityModel())->find($id);
 
-        if ($activity === null || ! $this->scope()->canCustomer((int) $activity['customer_id'])) {
+        if ($activity === null || ! $this->scope()->canActivity($activity)) {
             throw PageNotFoundException::forPageNotFound();
         }
 

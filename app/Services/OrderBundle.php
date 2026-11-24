@@ -22,6 +22,7 @@ final class OrderBundle
     public const KINDS = [
         'proposal'  => 'proposal',
         'agreement' => 'agreement',
+        'addendum'  => 'addendumById',
         'invoice'   => 'invoice',
         'receipt'   => 'receipt',
         'delivery'  => 'deliveryNote',

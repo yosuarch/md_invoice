@@ -114,4 +114,8 @@ Transaksi ini adalah SAH',
     'calcNotice' => 'Perubahan berlaku untuk dokumen baru dan draf saat disimpan. Invoice terbit, nota kredit dan pembayaran tetap memakai jumlahnya.',
     'calcSaved' => 'Pengaturan perhitungan disimpan.',
     'calcNoProfile' => 'Simpan profil perusahaan terlebih dahulu.',
+    'addressStreet' => 'Alamat (jalan, desa / kelurahan)',
+    'addressStreetHint' => 'mis. Jalan Sukur - Likupang, Desa Dimembe Jaga 6',
+    'documentCityNone' => '— tidak ada —',
+    'documentCityFromList' => 'Pilih tempat dari daftar kabupaten / kota.',
 ];

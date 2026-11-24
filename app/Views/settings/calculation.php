@@ -28,7 +28,7 @@ $exampleRows = static fn (array $result): string => '<tr><td>' . esc(lang('Setti
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'system', 
     'title'      => lang('Settings.calculation'),
     'subtitle'   => lang('Settings.calculationText'),
     'breadcrumb' => [[lang('Settings.settings'), site_url('settings')], [lang('Settings.calculation'), '']],

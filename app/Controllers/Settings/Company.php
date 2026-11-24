@@ -7,6 +7,7 @@ namespace App\Controllers\Settings;
 use App\Controllers\BaseController;
 use App\Models\BankAccountModel;
 use App\Models\CompanyProfileModel;
+use App\Models\RegionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -27,9 +28,14 @@ class Company extends BaseController
      */
     public function edit(): string
     {
+        $profile = (new CompanyProfileModel())->getProfile() ?? [];
+        $regions = new RegionModel();
+
         return view('settings/company', [
-            'profile'      => (new CompanyProfileModel())->getProfile() ?? [],
+            'profile'      => $profile,
             'bankAccounts' => (new BankAccountModel())->options(),
+            'regions'      => $regions->formOptions((string) old('province', $profile['province'] ?? '', false), (string) old('city', $profile['city'] ?? '', false)),
+            'places'       => $regions->documentCities(),
         ]);
     }
 
@@ -42,7 +48,7 @@ class Company extends BaseController
     {
         $data = $this->postFields([
             'company_name', 'tax_id', 'is_pkp', 'umkm_certificate_number', 'umkm_certificate_valid_until',
-            'address', 'phone', 'email', 'default_bank_account_id', 'website', 'document_city',
+            'address', 'district', 'city', 'province', 'postal_code', 'phone', 'email', 'default_bank_account_id', 'website', 'document_city',
             'signatory_name', 'signatory_position', 'invoice_terms', 'agreement_terms',
         ]);
 
@@ -59,11 +65,20 @@ class Company extends BaseController
         }
 
         try {
-            $model = new CompanyProfileModel();
-            $old   = $model->getProfile();
+            $model   = new CompanyProfileModel();
+            $old     = $model->getProfile();
+            $regions = new RegionModel();
 
             if (! $model->validate($data)) {
                 return $this->backWithErrors($model->errors());
+            }
+
+            if (($error = $regions->chainError((string) $data['province'], (string) $data['city'], (string) $data['district'], $old)) !== null) {
+                return $this->backWithErrors($error);
+            }
+
+            if (! self::documentCityAllowed((string) $data['document_city'], $regions->documentCities(), (string) ($old['document_city'] ?? ''))) {
+                return $this->backWithErrors(['document_city' => lang('Settings.documentCityFromList')]);
             }
 
             if ($hasLogo) {
@@ -84,6 +99,34 @@ class Company extends BaseController
         }
 
         return redirect()->to('settings/company')->with('message', lang('Messages.companySaved'));
+    }
+
+    /**
+     * Whether a document city is a regency / city place name (case-insensitive), empty, or the stored value.
+     *
+     * @param string                      $value   Posted value.
+     * @param array<string, list<string>> $places  RegionModel::documentCities().
+     * @param string                      $current Stored value (older free text may stay).
+     *
+     * @return bool
+     */
+    public static function documentCityAllowed(string $value, array $places, string $current): bool
+    {
+        $value = mb_strtolower(trim($value));
+
+        if ($value === '' || $value === mb_strtolower(trim($current))) {
+            return true;
+        }
+
+        foreach ($places as $list) {
+            foreach ($list as $place) {
+                if (mb_strtolower($place) === $value) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

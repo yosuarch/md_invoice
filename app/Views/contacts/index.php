@@ -15,7 +15,7 @@ use App\Models\ContactPersonModel;
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'    => lang('Contacts.contacts'),
     'subtitle' => lang('Contacts.listSubtitle'),
 ]) ?>

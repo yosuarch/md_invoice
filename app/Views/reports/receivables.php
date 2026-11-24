@@ -23,7 +23,7 @@ $amount  = static fn (string $v): string => bccomp($v, '0', 2) === 0 ? '<span cl
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'reports', 
     'title'      => lang('Reports.aging'),
     'subtitle'   => lang('Reports.agingSubtitle', [format_date($today)]),
     'breadcrumb' => [[lang('Reports.reports'), site_url('reports')], [lang('Reports.receivables'), '']],

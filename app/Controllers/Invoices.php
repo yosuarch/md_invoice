@@ -170,6 +170,7 @@ class Invoices extends BaseController
 
         return view('invoices/form', [
             'invoice'  => $invoice,
+            'addressOptions' => (new \App\Models\CustomerAddressModel())->pickerOptions((int) $invoice['customer_id']),
             'items'    => is_array($oldItems) ? array_values($oldItems) : array_map(self::formItem(...), $items),
             'taxes'    => \App\Services\LineTax::options(),
             'terms'    => array_map(

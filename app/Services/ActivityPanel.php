@@ -46,6 +46,19 @@ final class ActivityPanel
     }
 
     /**
+     * Panel of a contract (its activities and those of its call-off orders; new ones are linked to the contract).
+     *
+     * @param array<string, mixed> $contract Contract row.
+     * @param AccessScope          $scope    Current user's scope.
+     *
+     * @return array<string, mixed>
+     */
+    public static function forContract(array $contract, AccessScope $scope): array
+    {
+        return self::build((int) $contract['customer_id'], $scope, ['contract_id' => (int) $contract['id']], 'contracts/' . $contract['id'] . '#activities');
+    }
+
+    /**
      * Panel of an invoice (activities linked to it, e.g. payment reminders).
      *
      * @param array<string, mixed> $invoice Invoice row.
@@ -75,7 +88,12 @@ final class ActivityPanel
     {
         $query = (new ActivityModel())->withDetails()->where('crm_activity.customer_id', $customerId);
 
-        if (! empty($preset['invoice_id'])) {
+        if (! empty($preset['contract_id'])) {
+            // The contract's own activities and those of its call-off orders.
+            $query->groupStart()->where('crm_activity.contract_id', $preset['contract_id'])
+                ->orWhere('crm_activity.proposal_id IN (SELECT id FROM client_proposal_list WHERE contract_id = ' . (int) $preset['contract_id'] . ')', null, false)
+                ->groupEnd();
+        } elseif (! empty($preset['invoice_id'])) {
             $query->where('crm_activity.invoice_id', $preset['invoice_id']);
         } elseif (! empty($preset['proposal_id'])) {
             $query->where('crm_activity.proposal_id', $preset['proposal_id']);
@@ -110,7 +128,7 @@ final class ActivityPanel
             'people'     => $people,
             'proposals'  => $proposals,
             'invoices'   => $invoices,
-            'users'      => UserService::activeOptions(),
+            'users'      => ActivityService::assigneeOptions((int) auth()->id()),
             'preset'     => $preset,
             'returnTo'   => $returnTo,
         ];

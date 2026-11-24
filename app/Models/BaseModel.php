@@ -179,6 +179,18 @@ abstract class BaseModel extends Model
     }
 
     /**
+     * Whether a column may be written through this model ($allowedFields).
+     *
+     * @param string $field Column name.
+     *
+     * @return bool
+     */
+    public function allows(string $field): bool
+    {
+        return in_array($field, $this->allowedFields, true);
+    }
+
+    /**
      * Options for a <select>: id => label.
      *
      * @param string $labelColumn Column used as label.

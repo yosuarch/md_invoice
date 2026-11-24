@@ -16,7 +16,7 @@ $name = ContactPersonModel::displayName($person);
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'      => lang('Contacts.editPerson'),
     'subtitle'   => $name,
     'breadcrumb' => [[lang('Contacts.contacts'), site_url('contacts')], [$name, site_url('contacts/' . $person['id'])], [lang('App.edit'), '']],

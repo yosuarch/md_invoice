@@ -15,7 +15,7 @@ class AttachmentModel extends BaseModel
     protected $allowedFields = ['entity_type', 'entity_id', 'file_name', 'file_path', 'mime_type', 'uploaded_by'];
 
     protected $validationRules = [
-        'entity_type' => 'required|in_list[proposal,invoice,payment,delivery_note]',
+        'entity_type' => 'required|in_list[proposal,invoice,payment,delivery_note,vendor,contract]',
         'entity_id'   => 'required|is_natural_no_zero',
         'file_name'   => 'required|max_length[255]',
         'file_path'   => 'required|max_length[255]',

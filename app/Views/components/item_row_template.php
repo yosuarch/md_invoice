@@ -30,7 +30,7 @@ $taxes ??= \App\Services\LineTax::options();
         <td class="small" data-unit data-label="<?= esc(lang('App.unit'), 'attr') ?>"></td>
         <td data-label="<?= esc(lang('App.unitPrice'), 'attr') ?>">
             <input type="number" class="form-control form-control-sm text-end" data-name="unit_price" min="0" step="any" required aria-label="<?= esc(lang('App.unitPrice'), 'attr') ?>">
-            <select class="form-select form-select-sm mt-1 price-base" data-name="price_base" aria-label="<?= esc(lang('Js.priceBase'), 'attr') ?>"<?= $taxes === [] ? ' hidden' : '' ?>>
+            <select class="form-select form-select-sm mt-1 price-base" data-name="price_base" <?= tip('priceBase') ?> aria-label="<?= esc(lang('Js.priceBase'), 'attr') ?>"<?= $taxes === [] ? ' hidden' : '' ?>>
                 <option value="EXCL"><?= esc(lang('Js.exclTax')) ?></option>
                 <option value="INCL"><?= esc(lang('Js.inclTax')) ?></option>
             </select>

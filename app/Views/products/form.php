@@ -6,6 +6,7 @@
  * @var array<string, mixed>            $product  Empty on create.
  * @var array<int, string>              $units
  * @var array<int, string>              $taxRates
+ * @var array<int, string>              $categories
  * @var bool|null                       $inUse
  * @var list<array<string, mixed>>|null $variants
  */
@@ -33,7 +34,7 @@ $variantValue = static function (string $field, array $variant, string|int $form
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'products', 
     'title'      => $title,
     'subtitle'   => $isEdit ? $product['pl_sku'] . ' · ' . up($product['pl_title']) : null,
     'breadcrumb' => $isEdit
@@ -86,6 +87,16 @@ $variantValue = static function (string $field, array $variant, string|int $form
                 <?php endforeach ?>
                 <?= field_error('pl_type') ?>
                 <div class="form-text"><?= lang('Products.typeHelp') ?></div>
+            </div>
+            <div class="col-12 col-md-4">
+                <label for="category_id" class="form-label"><?= lang('Products.category') ?></label>
+                <select class="form-select<?= invalid('category_id') ?>" id="category_id" name="category_id">
+                    <option value=""><?= lang('Products.noCategory') ?></option>
+                    <?php foreach ($categories as $cid => $cname) : ?>
+                        <option value="<?= $cid ?>"<?= form_value('category_id', $product) === (string) $cid ? ' selected' : '' ?>><?= esc($cname) ?></option>
+                    <?php endforeach ?>
+                </select>
+                <?= field_error('category_id') ?>
             </div>
             <div class="col-12 col-md-4">
                 <label for="unit_id" class="form-label"><?= lang('App.unit') ?> <span class="text-danger">*</span></label>

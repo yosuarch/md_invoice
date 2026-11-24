@@ -41,7 +41,7 @@ $options = static function (array $options, string $field) use ($invoice): strin
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'invoices', 
     'title'      => lang('Invoices.editDraftNo', [$iid]),
     'subtitle'   => up($invoice['customer_name']) . ($invoice['proposal_number'] ? ' · ' . lang('Invoices.fromProposal', [$invoice['proposal_number']]) : ''),
     'breadcrumb' => [[lang('Invoices.invoices'), site_url('invoices')], [lang('Invoices.draftNo', [$iid]), $back], [lang('App.edit'), '']],
@@ -63,6 +63,7 @@ $options = static function (array $options, string $field) use ($invoice): strin
                 <textarea class="form-control text-uppercase<?= invalid('billing_address') ?>" id="billing_address" name="billing_address" rows="3" maxlength="1000"
                           placeholder="<?= esc(lang('Invoices.billingHint'), 'attr') ?>"><?= esc(form_value('billing_address', $invoice)) ?></textarea>
                 <?= field_error('billing_address') ?>
+                <?= view('components/address_picker', ['target' => 'billing_address', 'options' => $addressOptions ?? []]) ?>
                 <div class="form-text"><?= lang('Invoices.billingHelp') ?></div>
             </div>
             <div class="col-12 col-lg-6 row g-3 m-0 p-0 align-content-start">
@@ -201,7 +202,7 @@ $options = static function (array $options, string $field) use ($invoice): strin
         </div>
     </div>
 
-    <div class="d-flex gap-2 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-4 form-actions">
         <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i><?= lang('Invoices.saveDraft') ?></button>
         <a href="<?= $back ?>" class="btn btn-outline-secondary"><?= lang('App.cancel') ?></a>
     </div>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Libraries\ImageUpload;
+use App\Models\ProductCategoryModel;
 use App\Models\ProductModel;
 use App\Models\ProductVariantModel;
 use App\Models\TaxRateModel;
@@ -21,7 +22,7 @@ use Throwable;
  */
 class Products extends BaseController
 {
-    private const FIELDS = ['pl_title', 'pl_alias', 'pl_description', 'pl_type', 'unit_id', 'pl_price', 'pl_price_incl_tax', 'pl_min_price', 'tax_rate_id', 'is_active'];
+    private const FIELDS = ['pl_title', 'pl_alias', 'pl_description', 'pl_type', 'category_id', 'unit_id', 'pl_price', 'pl_price_incl_tax', 'pl_min_price', 'tax_rate_id', 'is_active'];
 
     private ProductModel $model;
 
@@ -39,7 +40,8 @@ class Products extends BaseController
     {
         $search   = trim((string) $this->request->getGet('q'));
         $status   = (string) $this->request->getGet('status');
-        $products = $this->model->search($search, $status)->paginate(20);
+        $category = (int) $this->request->getGet('category');
+        $products = $this->model->search($search, $status, $category)->paginate(20);
 
         return view('products/index', [
             'products' => $products,
@@ -47,6 +49,8 @@ class Products extends BaseController
             'pager'    => $this->model->pager,
             'search'   => $search,
             'status'   => $status,
+            'category' => $category,
+            'categories' => (new ProductCategoryModel())->options(),
         ]);
     }
 
@@ -69,7 +73,56 @@ class Products extends BaseController
             'product'  => $product,
             'variants' => (new ProductVariantModel())->forProduct($id),
             'inUse'    => $this->model->isInUse($id),
+            'sources'  => user_can('costs.view') ? (new \App\Models\ProductVendorModel())->forProduct($id) : null,
+            'history'  => user_can('costs.view') ? (new \App\Models\PurchaseOrderItemModel())->priceHistory($id) : [],
+            'vendors'  => user_can('vendors.manage') ? (new \App\Models\VendorModel())->activeOptions() : [],
         ]);
+    }
+
+    /**
+     * Add or update a product source (vendor + cost).
+     *
+     * @param int $id Product id.
+     *
+     * @return RedirectResponse
+     */
+    public function saveSource(int $id): RedirectResponse
+    {
+        $this->findOr404($this->model, $id);
+        $data     = $this->postFields(['vendor_id', 'variant_id', 'vendor_sku', 'cost_price', 'lead_time_days', 'quoted_on', 'valid_until', 'is_preferred']);
+        $existing = (new \App\Models\ProductVendorModel())->where(['product_id' => $id, 'variant_key' => (int) ($data['variant_id'] ?? 0), 'vendor_id' => (int) ($data['vendor_id'] ?? 0)])->first();
+
+        try {
+            (new \App\Services\PurchaseOrderService())->saveSource($id, $existing !== null ? (int) $existing['id'] : null, $data);
+        } catch (ValidationFailed $e) {
+            return redirect()->to('products/' . $id . '#sources')->with('error', implode(' ', $e->errors));
+        } catch (Throwable $e) {
+            return $this->failed($e, 'Product source save');
+        }
+
+        return redirect()->to('products/' . $id . '#sources')->with('message', lang('Vendors.sourceSaved'));
+    }
+
+    /**
+     * Remove a product source.
+     *
+     * @param int $id       Product id.
+     * @param int $sourceId Source id.
+     *
+     * @return RedirectResponse
+     */
+    public function deleteSource(int $id, int $sourceId): RedirectResponse
+    {
+        $model  = new \App\Models\ProductVendorModel();
+        $source = $model->where('product_id', $id)->find($sourceId);
+
+        if ($source === null) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $model->delete($sourceId);
+
+        return redirect()->to('products/' . $id . '#sources')->with('message', lang('Vendors.sourceDeleted'));
     }
 
     /**
@@ -138,6 +191,30 @@ class Products extends BaseController
         }
 
         return redirect()->to('products/' . $id)->with('message', lang('Products.updated', [$product['pl_sku']]));
+    }
+
+    /**
+     * Switch a product on or off from the list or the product page (posted: active 1|0, return_to).
+     *
+     * @param int $id Product id.
+     *
+     * @return RedirectResponse
+     */
+    public function setActive(int $id): RedirectResponse
+    {
+        $product = $this->findOr404($this->model, $id);
+        $active  = $this->request->getPost('active') === '1';
+
+        try {
+            (new ProductService())->setActive($id, $active);
+        } catch (Throwable $e) {
+            return $this->failed($e, 'Product active toggle');
+        }
+
+        $to = (string) $this->request->getPost('return_to');
+        $to = preg_match('#^products(/\d+)?(\?[a-z0-9=&_%+\-]*)?$#i', $to) === 1 ? $to : 'products/' . $id;
+
+        return redirect()->to($to)->with('message', lang($active ? 'Products.activated' : 'Products.deactivated', [$product['pl_sku']]));
     }
 
     /**
@@ -268,7 +345,7 @@ class Products extends BaseController
     /**
      * Select options for units and tax rates.
      *
-     * @return array{units: array<int, string>, taxRates: array<int, string>}
+     * @return array{units: array<int, string>, taxRates: array<int, string>, categories: array<int, string>}
      */
     private function formOptions(): array
     {
@@ -278,6 +355,6 @@ class Products extends BaseController
             $units[(int) $u['id']] = $u['code'] . ' - ' . $u['name'];
         }
 
-        return ['units' => $units, 'taxRates' => (new TaxRateModel())->options()];
+        return ['units' => $units, 'taxRates' => (new TaxRateModel())->options(), 'categories' => (new ProductCategoryModel())->options()];
     }
 }

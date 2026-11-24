@@ -5,8 +5,12 @@
  * @var \CodeIgniter\Pager\Pager   $pager
  * @var string                     $search
  * @var string                     $status
+ * @var int                        $category   Category filter (0 = all).
+ * @var array<int, string>         $categories
  */
 $canManage = user_can('products.manage');
+$query     = service('request')->getUri()->getQuery();
+$returnTo  = 'products' . ($query !== '' ? '?' . $query : '');
 ?>
 <?= $this->extend('layouts/app_layout') ?>
 
@@ -14,7 +18,7 @@ $canManage = user_can('products.manage');
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'products', 
     'title'    => lang('Products.products'),
     'subtitle' => lang('Products.listSubtitle'),
     'actions'  => $canManage ? '<a href="' . site_url('products/new') . '" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>' . esc(lang('Products.newProduct')) . '</a>' : '',
@@ -22,11 +26,20 @@ $canManage = user_can('products.manage');
 
 <form method="get" class="card shadow-sm mb-3" data-live-filter>
     <div class="card-body row g-2 align-items-end">
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-4">
             <label for="q" class="form-label small mb-1"><?= lang('App.search') ?></label>
             <input type="search" class="form-control" id="q" name="q" value="<?= esc($search) ?>" placeholder="<?= esc(lang('Products.searchHint'), 'attr') ?>">
         </div>
         <div class="col-6 col-md-3">
+            <label for="category" class="form-label small mb-1"><?= lang('Products.category') ?></label>
+            <select class="form-select" id="category" name="category">
+                <option value=""><?= lang('App.all') ?></option>
+                <?php foreach ($categories as $cid => $cname) : ?>
+                    <option value="<?= $cid ?>"<?= $category === $cid ? ' selected' : '' ?>><?= esc($cname) ?></option>
+                <?php endforeach ?>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
             <label for="status" class="form-label small mb-1"><?= lang('App.status') ?></label>
             <select class="form-select" id="status" name="status">
                 <option value=""><?= lang('App.all') ?></option>
@@ -34,9 +47,9 @@ $canManage = user_can('products.manage');
                 <option value="inactive"<?= $status === 'inactive' ? ' selected' : '' ?>><?= lang('App.inactive') ?></option>
             </select>
         </div>
-        <div class="col-6 col-md-3 d-flex gap-2">
+        <div class="col-12 col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="bi bi-search me-1"></i><?= lang('App.filter') ?></button>
-            <?php if ($search !== '' || $status !== '') : ?>
+            <?php if ($search !== '' || $status !== '' || $category > 0) : ?>
                 <a href="<?= site_url('products') ?>" class="btn btn-outline-secondary" title="<?= esc(lang('App.clearFilters'), 'attr') ?>"><i class="bi bi-x-lg"></i></a>
             <?php endif ?>
         </div>
@@ -74,6 +87,7 @@ $canManage = user_can('products.manage');
                         <td>
                             <a href="<?= site_url('products/' . $p['id']) ?>" class="text-reset text-decoration-none fw-semibold"><?= esc(up($p['pl_title'])) ?></a>
                             <?php if (! empty($p['pl_alias'])) : ?><div class="small text-body-secondary"><?= esc(up($p['pl_alias'])) ?></div><?php endif ?>
+                            <?php if (! empty($p['category_name'])) : ?><div class="small text-body-secondary"><i class="bi bi-tag me-1"></i><?= esc($p['category_name']) ?></div><?php endif ?>
                             <?php if ($variantCount > 0) : ?><span class="badge bg-info-subtle text-info-emphasis border"><?= lang('Products.variantsCount', [$variantCount]) ?></span><?php endif ?>
                         </td>
                         <td class="small"><?= esc(item_type_label($p['pl_type'])) ?></td>
@@ -83,6 +97,7 @@ $canManage = user_can('products.manage');
                         <td><?= active_badge($p['is_active']) ?></td>
                         <?php if ($canManage) : ?>
                             <td class="text-end text-nowrap">
+                                <?= view('products/_active_toggle', ['product' => $p, 'returnTo' => $returnTo, 'inList' => true], ['saveData' => false]) ?>
                                 <a href="<?= site_url('products/' . $p['id'] . '/edit') ?>" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> <?= lang('App.edit') ?></a>
                             </td>
                         <?php endif ?>
@@ -91,7 +106,7 @@ $canManage = user_can('products.manage');
                 <?php if ($products === []) : ?>
                     <tr><td colspan="9" class="text-center text-body-secondary py-4">
                         <i class="bi bi-box-seam fs-3 d-block mb-1"></i>
-                        <?= $search !== '' || $status !== '' ? lang('Products.noMatch') : lang('Products.noneYet') ?>
+                        <?= $search !== '' || $status !== '' || $category > 0 ? lang('Products.noMatch') : lang('Products.noneYet') ?>
                     </td></tr>
                 <?php endif ?>
             </tbody>

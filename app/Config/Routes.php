@@ -94,6 +94,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
         $routes->get('(:num)/edit', 'Products::edit/$1');
         $routes->post('(:num)', 'Products::update/$1');
         $routes->post('(:num)/delete', 'Products::delete/$1');
+        $routes->post('(:num)/active', 'Products::setActive/$1');
         $routes->post('(:num)/variants', 'Products::createVariant/$1');
         $routes->post('(:num)/variants/(:num)', 'Products::updateVariant/$1/$2');
         $routes->post('(:num)/variants/(:num)/delete', 'Products::deleteVariant/$1/$2');
@@ -106,6 +107,98 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
         $routes->get('(:num)', 'Proposals::show/$1');
         $routes->post('(:num)/status', 'Proposals::status/$1');
     });
+    // Below-minimum prices: management decision (prices.override).
+    $routes->post('proposals/(:num)/prices', 'Proposals::prices/$1', ['filter' => 'permission:prices.override']);
+
+    // ---- Purchasing (vendors, purchase orders, goods receipt; internal cost data) ----
+    $routes->group('vendors', ['filter' => 'permission:vendors.view'], static function (RouteCollection $routes): void {
+        $routes->get('/', 'Vendors::index');
+        $routes->get('(:num)', 'Vendors::show/$1');
+    });
+    $routes->group('vendors', ['filter' => 'permission:vendors.manage'], static function (RouteCollection $routes): void {
+        $routes->get('new', 'Vendors::new');
+        $routes->post('/', 'Vendors::create');
+        $routes->get('(:num)/edit', 'Vendors::edit/$1');
+        $routes->post('(:num)', 'Vendors::update/$1');
+        $routes->post('(:num)/delete', 'Vendors::delete/$1');
+    });
+    $routes->post('products/(:num)/sources', 'Products::saveSource/$1', ['filter' => 'permission:vendors.manage']);
+    $routes->post('products/(:num)/sources/(:num)/delete', 'Products::deleteSource/$1/$2', ['filter' => 'permission:vendors.manage']);
+    $routes->group('purchase-orders', ['filter' => 'permission:purchases.view'], static function (RouteCollection $routes): void {
+        $routes->get('/', 'PurchaseOrders::index');
+        $routes->get('(:num)', 'PurchaseOrders::show/$1');
+        $routes->get('(:num)/pdf', 'PurchaseOrders::pdf/$1');
+    });
+    $routes->group('purchase-orders', ['filter' => 'permission:purchases.manage'], static function (RouteCollection $routes): void {
+        $routes->get('new', 'PurchaseOrders::new');
+        $routes->post('/', 'PurchaseOrders::create');
+        $routes->get('(:num)/edit', 'PurchaseOrders::edit/$1');
+        $routes->post('(:num)', 'PurchaseOrders::update/$1');
+        $routes->post('(:num)/delete', 'PurchaseOrders::delete/$1');
+        $routes->post('(:num)/send', 'PurchaseOrders::send/$1');
+        $routes->post('(:num)/cancel', 'PurchaseOrders::cancel/$1');
+        $routes->post('(:num)/confirm', 'PurchaseOrders::confirm/$1');
+    });
+    $routes->post('purchase-orders/(:num)/receive', 'PurchaseOrders::receive/$1', ['filter' => 'permission:purchases.receive']);
+    $routes->post('deliveries/(:num)/vendor-receipt', 'Deliveries::vendorReceipt/$1', ['filter' => 'permission:purchases.receive']);
+    $routes->get('proposals/(:num)/purchase', 'PurchaseOrders::fromProposal/$1', ['filter' => 'permission:purchases.manage']);
+    $routes->post('proposals/(:num)/purchase', 'PurchaseOrders::createFromProposal/$1', ['filter' => 'permission:purchases.manage']);
+
+    // ---- Contracts (framework / project with a budget ceiling; proposals are its call-off orders) ----
+    $routes->group('contracts', ['filter' => 'permission:contracts.view'], static function (RouteCollection $routes): void {
+        $routes->get('/', 'Contracts::index');
+        $routes->get('(:num)', 'Contracts::show/$1');
+        $routes->get('(:num)/pdf', 'Contracts::pdf/$1');
+        $routes->get('(:num)/addendum/(:num)/pdf', 'Contracts::addendumPdf/$1/$2');
+        $routes->get('(:num)/stages/(:num)/bast', 'Contracts::stageBastPdf/$1/$2');
+    });
+    $routes->group('contracts', ['filter' => 'permission:contracts.manage'], static function (RouteCollection $routes): void {
+        $routes->get('new', 'Contracts::new');
+        $routes->post('/', 'Contracts::create');
+        $routes->get('(:num)/edit', 'Contracts::edit/$1');
+        $routes->post('(:num)', 'Contracts::update/$1');
+        $routes->post('(:num)/prices', 'Contracts::savePrice/$1');
+        $routes->post('(:num)/prices/(:num)/delete', 'Contracts::deletePrice/$1/$2');
+        $routes->post('(:num)/stages', 'Contracts::saveStages/$1');
+        $routes->post('(:num)/stages/(:num)/guarantee', 'Contracts::stageGuarantee/$1/$2');
+        $routes->post('(:num)/stages/(:num)/bast', 'Contracts::stageBast/$1/$2');
+        $routes->post('from-proposal/(:num)', 'Contracts::fromProposal/$1');
+        $routes->post('from-po/(:num)', 'Contracts::fromPurchaseOrder/$1');
+    });
+    $routes->group('contracts', ['filter' => 'permission:contracts.approve'], static function (RouteCollection $routes): void {
+        $routes->post('(:num)/approve', 'Contracts::approve/$1');
+        $routes->post('(:num)/activate', 'Contracts::activate/$1');
+        $routes->post('(:num)/addendum', 'Contracts::addendum/$1');
+        $routes->post('(:num)/complete', 'Contracts::complete/$1');
+        $routes->post('(:num)/terminate', 'Contracts::terminate/$1');
+    });
+
+    $routes->post('contracts/(:num)/stages/(:num)/invoice', 'Contracts::stageInvoice/$1/$2', ['filter' => 'permission:invoices.manage']);
+
+    // ---- Help (every staff user; guides filtered by permission in HelpGuide) ----
+    $routes->get('help', 'Help::index');
+    $routes->get('help/(:segment)', 'Help::show/$1');
+
+    // ---- Tasks (every staff user: own tasks; tasks.assign assigns to others; visibility in AccessScope) ----
+    $routes->get('tasks', 'Tasks::index');
+    $routes->get('tasks/new', 'Tasks::new');
+    $routes->post('tasks', 'Tasks::create');
+    $routes->get('tasks/(:num)/edit', 'Tasks::edit/$1');
+    $routes->post('tasks/(:num)', 'Tasks::update/$1');
+    $routes->post('tasks/(:num)/complete', 'Tasks::complete/$1');
+    $routes->post('tasks/(:num)/delete', 'Tasks::delete/$1');
+
+    // ---- Deletion with approval (four-eyes; see DeletionService) ----
+    $routes->get('deletions', 'Deletions::index', ['filter' => 'permission:records.delete_request,records.delete_approve']);
+    $routes->post('deletions/request/(:segment)/(:num)', 'Deletions::create/$1/$2', ['filter' => 'permission:records.delete_request']);
+    $routes->post('deletions/(:num)/decide', 'Deletions::decide/$1', ['filter' => 'permission:records.delete_approve']);
+    $routes->post('deletions/(:num)/cancel', 'Deletions::cancel/$1', ['filter' => 'permission:records.delete_request']);
+    $routes->post('deletions/(:num)/restore', 'Deletions::restore/$1', ['filter' => 'permission:records.delete_request']);
+
+    // ---- Notifications (every staff user, own rows only) ----
+    $routes->get('notifications', 'Notifications::index');
+    $routes->post('notifications/read-all', 'Notifications::readAll');
+    $routes->get('notifications/(:num)', 'Notifications::open/$1');
     $routes->group('proposals', ['filter' => 'permission:proposals.manage'], static function (RouteCollection $routes): void {
         $routes->get('new', 'Proposals::new');
         $routes->post('/', 'Proposals::create');
@@ -170,6 +263,8 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     // ---- PDF documents (inline; ?download=1 to download) ----
     $routes->get('proposals/(:num)/pdf', 'Documents::proposal/$1', ['filter' => 'permission:proposals.view']);
     $routes->get('proposals/(:num)/agreement/pdf', 'Documents::agreement/$1', ['filter' => 'permission:proposals.view']);
+    $routes->get('proposals/(:num)/addendum/(:num)/pdf', 'Documents::addendum/$1/$2', ['filter' => 'permission:proposals.view']);
+    $routes->post('proposals/(:num)/addendum', 'Proposals::addendum/$1', ['filter' => 'permission:proposals.manage']);
     $routes->get('invoices/(:num)/pdf', 'Documents::invoice/$1', ['filter' => 'permission:invoices.view']);
     $routes->get('payments/(:num)/receipt', 'Documents::receipt/$1', ['filter' => 'permission:invoices.view']);
     $routes->get('deliveries/(:num)/pdf', 'Documents::deliveryNote/$1', ['filter' => 'permission:deliveries.view']);
@@ -184,6 +279,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
         $routes->get('receivables', 'Reports::receivables');
         $routes->get('withholding', 'Reports::withholding');
         $routes->get('lead-time', 'Reports::leadTime');
+        $routes->get('vendors', 'Reports::vendors', ['filter' => 'permission:costs.view']);
     });
 
     // Quick search (top bar); results limited per module permission and AccessScope

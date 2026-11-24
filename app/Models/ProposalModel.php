@@ -16,9 +16,9 @@ class ProposalModel extends BaseModel
         'cpl_id', 'customer_id', 'contact_person_id', 'cpl_proposal_title', 'status_id', 'funding_source_id', 'sales_rep_id',
         'payment_term_id', 'shipment_id', 'delivery_date',
         'status_updated_by', 'status_updated_at', 'valid_until', 'subtotal', 'discount_total', 'tax_total', 'grand_total',
-        'cpl_note', 'created_by',
+        'cpl_note', 'created_by', 'price_approval', 'price_approved_by', 'price_approved_at', 'budget_reference', 'contract_id',
     ];
-    protected array $nullable = ['contact_person_id', 'funding_source_id', 'sales_rep_id', 'payment_term_id', 'shipment_id', 'delivery_date', 'valid_until', 'cpl_note'];
+    protected array $nullable = ['contact_person_id', 'funding_source_id', 'sales_rep_id', 'payment_term_id', 'shipment_id', 'delivery_date', 'valid_until', 'cpl_note', 'price_approved_by', 'price_approved_at', 'budget_reference', 'contract_id'];
     protected array $fieldLabels = [
         'cpl_id'             => 'Proposal number',
         'cpl_proposal_title' => 'Title',
@@ -29,6 +29,7 @@ class ProposalModel extends BaseModel
         'shipment_id'        => 'Shipment method',
         'delivery_date'      => 'Planned delivery date',
         'cpl_note'           => 'Note',
+        'budget_reference'   => 'ARKAS / RAB reference',
     ];
 
     protected array $referencedBy = ['invoice' => 'proposal_id'];
@@ -36,6 +37,7 @@ class ProposalModel extends BaseModel
     protected $validationRules = [
         'cpl_id'             => 'required|max_length[32]|is_unique[client_proposal_list.cpl_id,id,{id}]',
         'customer_id'        => 'required|is_natural_no_zero|is_not_unique[customer_list.id]',
+        'contract_id'        => 'permit_empty|is_natural_no_zero|is_not_unique[contract.id]',
         'contact_person_id'  => 'permit_empty|is_natural_no_zero|is_not_unique[customer_contact_person.id]',
         'cpl_proposal_title' => 'required|max_length[200]',
         'status_id'          => 'required|is_natural_no_zero|is_not_unique[client_proposal_status.id]',
@@ -46,6 +48,8 @@ class ProposalModel extends BaseModel
         'shipment_id'        => 'permit_empty|is_natural_no_zero|is_not_unique[shipment.id]',
         'delivery_date'      => 'permit_empty|valid_date[Y-m-d]',
         'cpl_note'           => 'permit_empty|max_length[5000]',
+        'price_approval'     => 'permit_empty|in_list[NONE,PENDING,APPROVED,REJECTED]',
+        'budget_reference'   => 'permit_empty|max_length[64]',
     ];
 
     protected $validationMessages = [
@@ -107,6 +111,8 @@ class ProposalModel extends BaseModel
                     null,
                     false,
                 );
+        } elseif ($status === 'price_pending') {
+            $this->where('client_proposal_list.price_approval', 'PENDING');
         } elseif ($status === 'open') {
             $this->whereIn('client_proposal_status.code', \App\Services\ProposalWorkflow::OPEN);
         } elseif ($status !== '') {

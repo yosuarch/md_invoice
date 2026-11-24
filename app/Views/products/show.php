@@ -14,11 +14,13 @@ $canManage = user_can('products.manage');
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'products', 
     'title'      => up($product['pl_title']),
     'subtitle'   => $product['pl_sku'] . ($product['pl_alias'] ? ' · ' . up($product['pl_alias']) : ''),
     'breadcrumb' => [[lang('Products.products'), site_url('products')], [$product['pl_sku'], '']],
-    'actions'    => $canManage ? '<a href="' . site_url('products/' . $product['id'] . '/edit') . '" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>' . esc(lang('App.edit')) . '</a>' : '',
+    'actions'    => ($canManage ? view('products/_active_toggle', ['product' => $product, 'returnTo' => 'products/' . $product['id'], 'inList' => false], ['saveData' => false]) . ' ' : '')
+        . ($canManage ? '<a href="' . site_url('products/' . $product['id'] . '/edit') . '" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>' . esc(lang('App.edit')) . '</a>' : '')
+        . ' ' . view('components/deletion_request', ['type' => 'product', 'record' => $product]),
 ]) ?>
 
 <div class="row g-3">
@@ -37,6 +39,10 @@ $canManage = user_can('products.manage');
                 <dl class="row mb-0 small">
                     <dt class="col-sm-3"><?= lang('App.type') ?></dt>
                     <dd class="col-sm-9"><?= esc(item_type_label($product['pl_type'])) ?></dd>
+                    <?php if (! empty($product['category_name'])) : ?>
+                        <dt class="col-sm-3"><?= lang('Products.category') ?></dt>
+                        <dd class="col-sm-9"><?= esc($product['category_name']) ?></dd>
+                    <?php endif ?>
                     <dt class="col-sm-3"><?= lang('App.unit') ?></dt>
                     <dd class="col-sm-9 font-monospace"><?= esc($product['unit_code'] ?? '') ?></dd>
                     <dt class="col-sm-3"><?= lang('Products.defaultPrice') ?></dt>
@@ -88,6 +94,9 @@ $canManage = user_can('products.manage');
                         </tbody>
                     </table>
                 </div>
+            <?php endif ?>
+            <?php if ($sources !== null) : ?>
+                <?= view('products/_sources', ['product' => $product, 'sources' => $sources, 'variants' => $variants, 'vendors' => $vendors, 'history' => $history ?? []]) ?>
             <?php endif ?>
         </div>
     </div>

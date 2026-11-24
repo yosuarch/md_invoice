@@ -22,7 +22,7 @@ $occurred = $occurred !== '' ? date('Y-m-d\TH:i', strtotime($occurred)) : '';
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'tasks', 
     'title'      => lang('Activities.edit'),
     'breadcrumb' => [[lang('Activities.activities'), site_url('activities')], [lang('App.edit'), '']],
 ]) ?>

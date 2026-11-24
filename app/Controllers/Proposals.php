@@ -77,8 +77,12 @@ class Proposals extends BaseController
         $proposal = $this->findOr404($this->model->withDetails(), $id);
         $user     = auth()->user();
 
+        $contract = ! empty($proposal['contract_id']) ? (new \App\Models\ContractModel())->find((int) $proposal['contract_id']) : null;
+
         return view('proposals/show', [
             'proposal' => $proposal,
+            'contract' => $contract,
+            'contractUsage' => $contract !== null ? (new \App\Services\ContractService())->usage((int) $contract['id']) : null,
             'items'    => (new ProposalItemModel())->forProposal($id),
             'history'  => (new ProposalStatusHistoryModel())->forProposal($id),
             'contact'  => $proposal['contact_person_id'] ? (new CustomerContactModel())->findWithPerson((int) $proposal['contact_person_id']) : null,
@@ -88,8 +92,13 @@ class Proposals extends BaseController
             'invoices' => (new InvoiceModel())->activeForProposal($id),
             'canInvoice' => $user->can('invoices.manage'),
             'flow'     => (new \App\Services\OrderFlow())->forProposal($id),
-            'agreement' => (new \App\Models\AgreementModel())->forProposal($id),
+            'agreement' => $agreement = (new \App\Models\AgreementModel())->forProposal($id),
+            'addenda'   => $agreement !== null ? (new \App\Models\AgreementAddendumModel())->forAgreement((int) $agreement['id']) : [],
             'negotiation' => (new \App\Services\ProposalRevisions())->history($id),
+            'priceLog'    => (new \App\Models\ProposalPriceApprovalModel())->forProposal($id),
+            'canDecidePrices' => $user->can('prices.override'),
+            'purchaseOrders'  => $user->can('purchases.view') ? (new \App\Models\PurchaseOrderModel())->search(['proposal' => (string) $id])->findAll() : null,
+            'margin'          => $user->can('costs.view') ? (new \App\Services\Margin())->forProposal($id) : null,
             'activityPanel' => user_can('crm.view') ? \App\Services\ActivityPanel::forProposal($proposal, $this->scope()) : null,
         ]);
     }
@@ -99,14 +108,38 @@ class Proposals extends BaseController
      *
      * @return string
      */
-    public function new(): string
+    public function new(): RedirectResponse|string
     {
-        $days = config(Documents::class)->proposalValidDays;
-
-        return $this->formView([
+        $days     = config(Documents::class)->proposalValidDays;
+        $proposal = [
             'customer_id' => (int) $this->request->getGet('customer') ?: null,
             'valid_until' => date('Y-m-d', strtotime("+{$days} days")),
-        ], []);
+        ];
+
+        // New call-off order of a contract: customer, funding and budget reference come from the contract.
+        $contractId = (int) $this->request->getGet('contract');
+
+        if ($contractId > 0) {
+            $contract = (new \App\Models\ContractModel())->find($contractId);
+
+            if ($contract === null || ! $this->scope()->canCustomer((int) $contract['customer_id'])) {
+                throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+            }
+
+            if (($error = (new \App\Services\ContractService())->callOffError($contractId, (int) $contract['customer_id'])) !== null) {
+                return redirect()->to('contracts/' . $contractId)->with('error', $error);
+            }
+
+            $proposal = [
+                'customer_id'       => (int) $contract['customer_id'],
+                'contract_id'       => $contractId,
+                'funding_source_id' => $contract['funding_source_id'],
+                'budget_reference'  => $contract['budget_reference'],
+                'cpl_proposal_title' => $contract['title'],
+            ] + $proposal;
+        }
+
+        return $this->formView($proposal, []);
     }
 
     /**
@@ -163,7 +196,7 @@ class Proposals extends BaseController
         $this->findOr404($this->model, $id);
 
         try {
-            $this->service->update($id, $this->scopedHeader(), $this->postedItems());
+            $this->service->update($id, $this->scopedHeader(), $this->postedItems(), $this->userId());
         } catch (ValidationFailed $e) {
             return $this->backWithErrors($e->errors);
         } catch (RuntimeException $e) {
@@ -190,6 +223,59 @@ class Proposals extends BaseController
         }
 
         return redirect()->to("proposals/{$id}")->with('message', lang('Messages.proposalSaved'));
+    }
+
+    /**
+     * Request a price change after the SPK (Adendum SPK): back to negotiation with a reason.
+     *
+     * @param int $id Proposal id.
+     *
+     * @return RedirectResponse
+     */
+    public function addendum(int $id): RedirectResponse
+    {
+        $this->guardProposal($id);
+        $this->findOr404($this->model, $id);
+        $user = auth()->user();
+
+        try {
+            $this->service->requestAddendum($id, (string) $this->request->getPost('note'), static fn (string $p): bool => $user->can($p), $this->userId());
+        } catch (ValidationFailed $e) {
+            return redirect()->to("proposals/{$id}")->with('error', implode(' ', $e->errors));
+        } catch (RuntimeException $e) {
+            return redirect()->to("proposals/{$id}")->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            return $this->failed($e, 'Proposal addendum request');
+        }
+
+        return redirect()->to("proposals/{$id}/edit")->with('message', lang('Proposals.addendumStarted'));
+    }
+
+    /**
+     * Management decision on prices below the minimum (POST decision = approve | reject, note).
+     *
+     * @param int $id Proposal id.
+     *
+     * @return RedirectResponse
+     */
+    public function prices(int $id): RedirectResponse
+    {
+        $this->guardProposal($id);
+        $this->findOr404($this->model, $id);
+        $user    = auth()->user();
+        $approve = (string) $this->request->getPost('decision') === 'approve';
+
+        try {
+            $this->service->decidePrices($id, $approve, (string) $this->request->getPost('note'), static fn (string $p): bool => $user->can($p), $this->userId());
+        } catch (ValidationFailed $e) {
+            return redirect()->to("proposals/{$id}")->with('error', implode(' ', $e->errors));
+        } catch (RuntimeException $e) {
+            return redirect()->to("proposals/{$id}")->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            return $this->failed($e, 'Proposal price decision');
+        }
+
+        return redirect()->to("proposals/{$id}")->with('message', lang($approve ? 'Proposals.pricesApproved' : 'Proposals.pricesRejected'));
     }
 
     /**
@@ -267,8 +353,16 @@ class Proposals extends BaseController
 
         $oldItems = old('items', null, false);
 
+        // Fixed contract: an existing proposal's, or a new order opened from the contract page (contract_fixed).
+        // Otherwise a select with the customer's active contracts (proposal-form.js refills it per customer).
+        $fixed      = $isEdit || old('contract_fixed') !== null || ! empty($proposal['contract_id']);
+        $contractId = (int) (old('contract_id', null, false) ?? $proposal['contract_id'] ?? 0);
+        $customerId = (int) ($customer['id'] ?? 0);
+
         return view('proposals/form', [
             'proposal'  => $proposal,
+            'contract'  => $fixed && $contractId > 0 ? (new \App\Models\ContractModel())->find($contractId) : null,
+            'contractOptions' => ! $fixed && $customerId > 0 ? (new \App\Models\ContractModel())->activeOptions($customerId) : [],
             'customer'  => $customer,
             'contacts'  => $contacts,
             'reps'      => $this->repOptions((int) ($proposal['sales_rep_id'] ?? 0)),
@@ -398,6 +492,7 @@ class Proposals extends BaseController
             'tax_rate'        => $item['tax_rate'],
             'tax_code'        => $item['tax_code'] ?? '',
             'price_base'      => $incl ? 'INCL' : 'EXCL',
+            'min_price'       => $item['min_price_at_entry'] ?? '',
         ];
     }
 

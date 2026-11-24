@@ -26,4 +26,6 @@ return [
     'minChars' => 'Ketik minimal 2 karakter: nomor, nama sekolah atau NPSN.',
     'nothingFound' => 'Tidak ditemukan untuk “{0}”.',
     'allResults' => 'Semua hasil',
+    'contractsAttention' => 'Kontrak perlu perhatian',
+    'contractsAttentionNote' => 'segera berakhir atau pagu hampir habis',
 ];

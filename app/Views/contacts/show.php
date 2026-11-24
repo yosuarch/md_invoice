@@ -32,11 +32,11 @@ if (user_can('contacts.manage')) {
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'      => $name,
     'subtitle'   => implode(' · ', array_filter([$person['cp_phone'], $person['cp_email']])),
     'breadcrumb' => [[lang('Contacts.contacts'), site_url('contacts')], [$name, '']],
-    'actions'    => $actions,
+    'actions'    => $actions . ' ' . view('components/deletion_request', ['type' => 'contact', 'record' => $person]),
 ]) ?>
 
 <div class="row g-3">

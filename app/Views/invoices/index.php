@@ -19,7 +19,7 @@ $filtered = array_filter($filters) !== [];
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'invoices', 
     'title'    => lang('Invoices.invoices'),
     'subtitle' => $customer !== null ? lang('Invoices.listOf', [up($customer['cl_organization_name'])]) : lang('Invoices.listSubtitle'),
     'actions'  => user_can('proposals.view') ? '<a href="' . site_url('proposals?status=to_invoice') . '" class="btn btn-outline-primary"><i class="bi bi-check2-circle me-1"></i>' . esc(lang('Invoices.proposalsToInvoice')) . '</a>' : '',

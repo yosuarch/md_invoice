@@ -194,5 +194,8 @@ return [
     'lookupUpdated' => '{0}: entry updated.',
     'lookupDeleted' => '{0}: entry deleted.',
     'lineTaxInvalid' => 'select a valid tax rate',
-    'lineBelowMin' => 'the price is below the minimum price ({0}); only an administrator can approve it',
+    'lineBelowMin' => 'the price is below the minimum price ({0}); change it on the proposal, where management can approve it',
+    'priceApprovalPending' => 'Some prices are below the minimum price and wait for management approval.',
+    'priceApprovalRejected' => 'Management rejected the prices below the minimum. Change the flagged lines first.',
+    'priceApprovalNothing' => 'There are no prices waiting for approval.',
 ];

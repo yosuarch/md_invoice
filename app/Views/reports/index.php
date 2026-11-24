@@ -14,7 +14,7 @@
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', ['title' => lang('Reports.reports'), 'subtitle' => lang('Reports.subtitle')]) ?>
+<?= view('components/page_header', ['help' => 'reports', 'title' => lang('Reports.reports'), 'subtitle' => lang('Reports.subtitle')]) ?>
 
 <div class="row g-3">
     <div class="col-12 col-lg-6">
@@ -54,6 +54,17 @@
             </div>
         </div>
     </div>
+    <?php if (user_can('costs.view')) : ?>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5"><i class="bi bi-truck me-1"></i><?= lang('Reports.vendors') ?></h2>
+                    <p class="small text-body-secondary"><?= lang('Reports.vendorsText') ?></p>
+                    <a href="<?= site_url('reports/vendors') ?>" class="btn btn-primary btn-sm"><?= lang('Reports.openReport') ?></a>
+                </div>
+            </div>
+        </div>
+    <?php endif ?>
 </div>
 
 <?= $this->endSection() ?>

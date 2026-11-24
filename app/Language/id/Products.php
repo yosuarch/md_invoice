@@ -31,6 +31,10 @@ return [
     'updated'         => 'Produk {0} diperbarui.',
     'deleted'         => 'Produk {0} dihapus.',
     'notFound'        => 'Produk tidak ditemukan.',
+    'activate'        => 'Aktifkan',
+    'deactivate'      => 'Nonaktifkan',
+    'activated'       => 'Produk {0} aktif: dapat dipilih di dokumen.',
+    'deactivated'     => 'Produk {0} nonaktif: tidak muncul di pemilih produk dokumen.',
     'inUseDelete'     => 'Produk ini dipakai di dokumen. Nonaktifkan saja.',
 
     // Variants
@@ -59,4 +63,6 @@ return [
     'minPrice' => 'Harga minimum',
     'minPriceShort' => 'Harga min.',
     'minPriceHelp' => 'Opsional, sebelum pajak. Baris penawaran / invoice di bawahnya (setelah diskon) memerlukan administrator. Varian dapat memiliki harga minimum sendiri.',
+    'category' => 'Kategori',
+    'noCategory' => '- Tanpa kategori -',
 ];

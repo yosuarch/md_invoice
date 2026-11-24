@@ -19,7 +19,7 @@
      * Attach a typeahead to an input.
      *
      * @param {HTMLInputElement} input
-     * @param {{url: string, label: function(Object): string, detail?: function(Object): string, onSelect: function(Object): void, minLength?: number}} options
+     * @param {{url: string|function(): string, label: function(Object): string, detail?: function(Object): string, onSelect: function(Object): void, minLength?: number}} options
      * @returns {{close: function(): void}}
      */
     function typeahead(input, options) {
@@ -35,6 +35,31 @@
         let active = -1;
         let timer = null;
         let controller = null;
+
+        /**
+         * Place the menu right under the input (or above it when there is no room
+         * below), whatever the input's wrapper is. The menu is absolutely positioned
+         * in its nearest positioned ancestor, which is often the card, not the column.
+         */
+        function place() {
+            const container = menu.offsetParent ?? document.body;
+            const box = container.getBoundingClientRect();
+            const rect = input.getBoundingClientRect();
+            const viewportWidth = document.documentElement.clientWidth;
+            const width = Math.min(Math.max(rect.width, 260), viewportWidth - 16);
+            const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
+            const below = window.innerHeight - rect.bottom;
+            const above = rect.top;
+            const height = Math.min(menu.scrollHeight, 320);
+            const up = below < height + 8 && above > below;
+
+            menu.style.left = (left - box.left - container.clientLeft + container.scrollLeft) + 'px';
+            menu.style.width = width + 'px';
+            menu.style.right = 'auto';
+            menu.style.maxHeight = Math.max(160, Math.min(320, (up ? above : below) - 12)) + 'px';
+            const top = up ? rect.top - Math.min(height, parseFloat(menu.style.maxHeight)) - 2 : rect.bottom + 2;
+            menu.style.top = (top - box.top - container.clientTop + container.scrollTop) + 'px';
+        }
 
         function close() {
             menu.classList.remove('show');
@@ -113,6 +138,7 @@
             });
 
             menu.classList.add('show');
+            place();
             input.setAttribute('aria-expanded', 'true');
             active = -1;
         }
@@ -129,7 +155,8 @@
             controller = new AbortController();
 
             try {
-                const url = options.url + (options.url.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(q);
+                const base = typeof options.url === 'function' ? options.url() : options.url;
+                const url = base + (base.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(q);
                 const response = await fetch(url, {
                     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                     signal: controller.signal,

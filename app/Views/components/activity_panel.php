@@ -34,6 +34,10 @@ $links = static function (string $prefix) use ($panel, $preset, $opts): string {
         . '<select class="form-select form-select-sm" id="' . $prefix . '-person" name="contact_id"><option value="">' . esc(lang('Activities.noPerson')) . '</option>'
         . $opts($panel['people'], $preset['contact_id'] ?? null) . '</select></div>';
 
+    if (! empty($preset['contract_id'])) {
+        $html .= '<input type="hidden" name="contract_id" value="' . (int) $preset['contract_id'] . '">';
+    }
+
     if (! empty($preset['proposal_id']) && empty($preset['invoice_id'])) {
         $html .= '<input type="hidden" name="proposal_id" value="' . (int) $preset['proposal_id'] . '">';
     } elseif ($panel['proposals'] !== []) {

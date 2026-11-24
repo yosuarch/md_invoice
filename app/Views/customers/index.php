@@ -20,7 +20,7 @@ $filtered  = array_filter($filters) !== [];
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'    => lang('Customers.customers'),
     'subtitle' => lang('Customers.listSubtitle'),
     'actions'  => $canManage ? '<a href="' . site_url('customers/new') . '" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>' . esc(lang('Customers.newCustomer')) . '</a>' : '',

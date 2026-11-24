@@ -114,4 +114,8 @@ Transaksi ini adalah SAH',
     'calcNotice' => 'Changes apply to new documents and to drafts when they are saved. Issued invoices, credit notes and payments keep their amounts.',
     'calcSaved' => 'Calculation settings saved.',
     'calcNoProfile' => 'Save the company profile first.',
+    'addressStreet' => 'Address (street, village)',
+    'addressStreetHint' => 'e.g. Jalan Sukur - Likupang, Desa Dimembe Jaga 6',
+    'documentCityNone' => '— none —',
+    'documentCityFromList' => 'Choose the place from the list of regencies / cities.',
 ];

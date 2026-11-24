@@ -25,6 +25,8 @@ class Documents extends BaseConfig
         'CN'   => ['label' => 'Credit note', 'pattern' => 'CN/{Y}/{m}/{seq:4}', 'period' => 'monthly', 'table' => 'credit_note', 'column' => 'credit_note_number'],
         'DO'   => ['label' => 'Delivery note (surat jalan)', 'pattern' => 'DO/{Y}/{m}/{seq:4}', 'period' => 'monthly', 'table' => 'delivery_note', 'column' => 'delivery_number'],
         'BAST' => ['label' => 'Handover report (BAST)', 'pattern' => 'BAST/{Y}/{m}/{seq:4}', 'period' => 'monthly', 'table' => 'delivery_note', 'column' => 'handover_number'],
+        'KTR'  => ['label' => 'Contract (kontrak)', 'pattern' => 'KTR/{Y}/{m}/{seq:4}', 'period' => 'monthly', 'table' => 'contract', 'column' => 'contract_number'],
+        'PO'   => ['label' => 'Purchase order (to vendors)', 'pattern' => 'PO/{Y}/{m}/{seq:4}', 'period' => 'monthly', 'table' => 'purchase_order', 'column' => 'po_number'],
         'SKU'  => ['label' => 'Product SKU', 'pattern' => 'ws{y}{m}{seq:4}', 'period' => 'monthly', 'table' => 'product_list', 'column' => 'pl_sku'],
         // Customers use a UUIDv7 (App\Libraries\Uuid) instead of a sequence.
     ];

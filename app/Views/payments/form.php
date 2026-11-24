@@ -31,7 +31,7 @@ $whErrors = array_filter($errors, static fn ($k) => str_starts_with((string) $k,
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'payments', 
     'title'      => lang('Payments.recordPayment'),
     'subtitle'   => lang('Payments.invoiceCustomer', [$number, up($invoice['customer_name'])]),
     'breadcrumb' => [[lang('Invoices.invoices'), site_url('invoices')], [$number, site_url("invoices/{$iid}")], [lang('Payments.recordPayment'), '']],
@@ -103,7 +103,7 @@ $whErrors = array_filter($errors, static fn ($k) => str_starts_with((string) $k,
                     </div>
                 <?php endif ?>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table align-middle mb-0 table-lines">
                         <thead class="table-light small">
                             <tr>
                                 <th class="ps-3" style="min-width: 230px"><?= lang('App.tax') ?></th>
@@ -116,7 +116,7 @@ $whErrors = array_filter($errors, static fn ($k) => str_starts_with((string) $k,
                         <tbody>
                             <?php foreach ($defaults['withholdings'] as $i => $w) : ?>
                                 <tr>
-                                    <td class="ps-3">
+                                    <td class="ps-3 line-title">
                                         <input type="hidden" name="withholdings[<?= $i ?>][invoice_withholding_id]" value="<?= (int) $w['invoice_withholding_id'] ?>">
                                         <div class="small fw-semibold"><?= esc(code_label('taxKind', $w['tax_kind'])) ?></div>
                                         <div class="small text-body-secondary"><?= esc($w['description']) ?></div>
@@ -131,7 +131,7 @@ $whErrors = array_filter($errors, static fn ($k) => str_starts_with((string) $k,
                                 </tr>
                             <?php endforeach ?>
                             <tr>
-                                <td class="ps-3">
+                                <td class="ps-3 line-title">
                                     <select class="form-select form-select-sm" name="withholdings[extra][tax_kind]" aria-label="<?= esc(lang('Payments.otherTax'), 'attr') ?>">
                                         <option value=""><?= lang('Payments.otherTax') ?></option>
                                         <?php foreach (array_keys($kinds) as $code) : ?>

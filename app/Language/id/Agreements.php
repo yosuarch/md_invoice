@@ -21,4 +21,7 @@ return [
     'clausesHelp' => 'Satu klausul per baris; dicetak sebagai daftar bernomor. Minta klausul standar ditinjau sekali lalu simpan di Pengaturan → Profil perusahaan.',
     'create' => 'Buat SPK',
     'save' => 'Simpan SPK',
+    'customerReference' => 'No. surat pesanan sekolah',
+    'customerReferenceHelp' => 'Surat pesanan dari sekolah, jika ada; unggah suratnya sebagai lampiran. Dicetak pada SPK dan invoice.',
+    'customerReferenceDate' => 'Tanggal surat',
 ];

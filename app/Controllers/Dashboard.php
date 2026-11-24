@@ -27,9 +27,10 @@ class Dashboard extends BaseController
                 'stats'      => $this->getStats($invoices),
                 'dueSoon'    => user_can('invoices.view') ? $invoices->dueSoon(8, $this->scopeSql()) : null,
                 'pipeline'   => $this->getPipeline(),
-                'followUps'  => user_can('crm.view') ? $this->scope()->activities((new \App\Models\ActivityModel())->withDetails())
+                'followUps'  => (new \App\Models\ActivityModel())->withDetails()
                     ->where('crm_activity.assigned_to', $this->userId())->where('crm_activity.done_at', null)
-                    ->where('crm_activity.due_on <=', date('Y-m-d', strtotime('+7 days')))->orderBy('crm_activity.due_on')->findAll(8) : null,
+                    ->where('crm_activity.due_on <=', date('Y-m-d', strtotime('+7 days')))
+                    ->orderBy("crm_activity.priority = 'HIGH'", 'DESC', false)->orderBy('crm_activity.due_on')->findAll(8),
             ];
         } catch (Throwable $e) {
             log_message('error', 'Dashboard failed: {message}', ['message' => $e->getMessage()]);
@@ -55,6 +56,34 @@ class Dashboard extends BaseController
     private function getPipeline(): array
     {
         $cards = [];
+
+        if (user_can('prices.override')) {
+            $cards[] = ['label' => lang('Proposals.dashPriceApprovals'), 'value' => $this->scope()->proposals((new ProposalModel())->search(['status' => 'price_pending']))->countAllResults(), 'icon' => 'shield-exclamation', 'color' => 'danger', 'note' => lang('Proposals.dashPriceApprovalsNote'), 'url' => site_url('proposals?status=price_pending')];
+        }
+
+        if (user_can('contracts.manage') || user_can('contracts.approve')) {
+            $config  = config('Contracts');
+            $service = new \App\Services\ContractService();
+            $service->checkLazily();
+            $soon    = date('Y-m-d', strtotime('+' . $config->expiringDays . ' days'));
+            $watch   = 0;
+
+            // Active contracts ending soon or nearly used up, and approved ones still waiting for the signed scan.
+            foreach ($this->scope()->contracts((new \App\Models\ContractModel())->whereIn('contract.status', ['ACTIVE', 'APPROVED']))->findAll() as $c) {
+                $watch += $c['status'] === 'APPROVED' || $c['end_date'] <= $soon || $service->usage((int) $c['id'])['percent'] >= $config->warnPercent ? 1 : 0;
+            }
+
+            $cards[] = ['label' => lang('Dashboard.contractsAttention'), 'value' => $watch, 'icon' => 'file-earmark-ruled', 'color' => 'warning', 'note' => lang('Dashboard.contractsAttentionNote'), 'url' => site_url('contracts?status=attention')];
+        }
+
+        if (user_can('tasks.assign')) {
+            $cards[] = ['label' => lang('Tasks.dashTeamOverdue'), 'value' => (new \App\Models\ActivityModel())->where('done_at', null)->where('due_on <', date('Y-m-d'))
+                ->where('assigned_to !=', $this->userId())->countAllResults(), 'icon' => 'alarm', 'color' => 'danger', 'note' => lang('Tasks.dashTeamOverdueNote'), 'url' => site_url('tasks?who=all&view=overdue')];
+        }
+
+        if (user_can('records.delete_approve')) {
+            $cards[] = ['label' => lang('Deletions.dashCard'), 'value' => (new \App\Models\DeletionRequestModel())->where('status', 'PENDING')->where('requested_by !=', $this->userId())->countAllResults(), 'icon' => 'trash3', 'color' => 'danger', 'note' => lang('Deletions.dashCardNote'), 'url' => site_url('deletions')];
+        }
 
         if (user_can('proposals.view')) {
             $cards[] = ['label' => lang('Dashboard.toInvoice'), 'value' => $this->scope()->proposals((new ProposalModel())->search(['status' => 'to_invoice']))->countAllResults(), 'icon' => 'check2-circle', 'color' => 'primary', 'note' => lang('Dashboard.toInvoiceNote'), 'url' => site_url('proposals?status=to_invoice')];

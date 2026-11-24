@@ -88,7 +88,7 @@ $renderValues = static function (?string $json): string {
 
 <div class="card shadow-sm" id="list-results">
     <div class="table-responsive">
-        <table class="table align-middle mb-0 small">
+        <table class="table align-middle mb-0 small table-stack">
             <thead class="table-dark">
                 <tr>
                     <th><?= lang('Users.when') ?></th>

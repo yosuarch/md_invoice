@@ -31,6 +31,7 @@ $row = static fn (string $label, string $value): string => '<tr><td class="muted
     'Nomor'          => $number,
     'Tanggal'        => format_date_id($agreement['agreement_date']),
     'Ref. Penawaran' => $proposal['cpl_id'],
+    'Ref. Kontrak'   => (string) ($contractNumber ?? ''),
 ]]) ?>
 
 <p style="margin: 12pt 0 6pt">Pada hari ini, <?= esc(date_words_id($agreement['agreement_date'])) ?>, kami yang bertanda tangan di bawah ini:</p>
@@ -40,7 +41,7 @@ $row = static fn (string $label, string $value): string => '<tr><td class="muted
         <table>
             <?= $row('Nama', '<span class="bold">' . esc($agreement['store_signatory_name']) . '</span>') ?>
             <?= $row('Jabatan', esc(trim(($agreement['store_signatory_position'] ?? '') . ' ' . $company['company_name']))) ?>
-            <?= $row('Alamat', nl2br(esc((string) ($company['address'] ?? '')))) ?>
+            <?= $row('Alamat', nl2br(esc(\App\Models\CompanyProfileModel::fullAddress($company)))) ?>
         </table>
         <div style="margin: 2pt 0 6pt">selanjutnya disebut <span class="bold">PIHAK PERTAMA (Penyedia)</span>.</div>
     </td></tr>
@@ -60,6 +61,8 @@ $row = static fn (string $label, string $value): string => '<tr><td class="muted
 <table style="margin-left: 8pt; width: 97%">
     <?= $row('Paket pekerjaan', '<span class="bold">' . esc($proposal['cpl_proposal_title']) . '</span>') ?>
     <?php if (! empty($proposal['funding_source_name'])) : ?><?= $row('Sumber dana', esc($proposal['funding_source_name'])) ?><?php endif ?>
+    <?php if (! empty($proposal['budget_reference'])) : ?><?= $row('Ref. ARKAS / RAB', esc($proposal['budget_reference'])) ?><?php endif ?>
+    <?php if (! empty($agreement['customer_reference'])) : ?><?= $row('Surat pesanan sekolah', esc($agreement['customer_reference'] . (! empty($agreement['customer_reference_date']) ? ' tanggal ' . format_date_id($agreement['customer_reference_date']) : ''))) ?><?php endif ?>
     <?= $row('Nilai pekerjaan', '<span class="bold">' . esc(format_idr($proposal['grand_total'])) . '</span> (termasuk PPN)<br><span style="font-style: italic">' . esc(terbilang($proposal['grand_total'])) . '</span>') ?>
     <?php if (! empty($agreement['completion_date'])) : ?><?= $row('Jangka waktu', 'Diselesaikan paling lambat ' . esc(format_date_id($agreement['completion_date']))) ?><?php endif ?>
     <?= $row('Cara pembayaran', esc($paymentText)) ?>

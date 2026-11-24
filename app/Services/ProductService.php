@@ -100,6 +100,23 @@ final class ProductService
     }
 
     /**
+     * Switch a product on or off (inactive products are hidden from the document pickers), audited.
+     *
+     * @param int  $id     Product id.
+     * @param bool $active New state.
+     *
+     * @return void
+     */
+    public function setActive(int $id, bool $active): void
+    {
+        $this->products->find($id) ?? throw new RuntimeException(lang('Products.notFound'));
+
+        if (! $this->products->update($id, ['id' => $id, 'is_active' => $active ? 1 : 0])) {
+            throw new ValidationFailed($this->products->errors());
+        }
+    }
+
+    /**
      * Delete a product no document uses, with its variants (soft delete; pictures are kept with the rows).
      *
      * @param int $id Product id.

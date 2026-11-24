@@ -16,6 +16,7 @@ class InvoiceItemModel extends BaseModel
         'invoice_id', 'product_id', 'variant_id', 'item_title', 'item_description', 'unit_code', 'item_type', 'quantity', 'unit_price',
         'discount_amount', 'tax_rate', 'tax_code', 'price_base', 'unit_price_incl', 'discount_incl', 'tax_amount', 'line_total',
     ];
+    protected array $nullable = [];
 
     protected array $referencedBy = ['credit_note_item' => 'invoice_item_id', 'delivery_note_item' => 'invoice_item_id'];
 

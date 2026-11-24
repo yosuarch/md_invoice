@@ -26,4 +26,11 @@ return [
     'auditLog'       => 'Log Audit',
     'activities' => 'Aktivitas',
     'contacts' => 'Kontak',
+    'purchasing' => 'Pembelian',
+    'purchaseOrders' => 'Pesanan pembelian',
+    'vendors' => 'Pemasok',
+    'deletions' => 'Penghapusan',
+    'tasks' => 'Tugas',
+    'help' => 'Bantuan',
+    'contracts' => 'Kontrak',
 ];

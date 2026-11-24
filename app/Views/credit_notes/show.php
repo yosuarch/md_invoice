@@ -10,7 +10,7 @@
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'invoices', 
     'title'      => lang('CreditNotes.creditNoteNo', [$note['credit_note_number']]),
     'subtitle'   => up($note['customer_name']),
     'breadcrumb' => array_merge(
@@ -46,7 +46,7 @@
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-white fw-semibold"><?= lang('CreditNotes.creditedItems') ?></div>
             <div class="table-responsive">
-                <table class="table table-striped align-middle mb-0">
+                <table class="table table-striped align-middle mb-0 table-lines">
                     <thead class="table-light small">
                         <tr>
                             <th class="ps-3">#</th>
@@ -61,8 +61,8 @@
                     <tbody>
                         <?php foreach ($items as $i => $item) : ?>
                             <tr>
-                                <td class="ps-3 text-body-secondary small"><?= $i + 1 ?></td>
-                                <td><?= esc(up($item['item_title'])) ?><?php if (! empty($item['item_description'])) : ?><div class="small text-body-secondary"><?= nl2br(esc($item['item_description'])) ?></div><?php endif ?></td>
+                                <td class="ps-3 text-body-secondary small line-no"><?= $i + 1 ?></td>
+                                <td class="line-title"><?= esc(up($item['item_title'])) ?><?php if (! empty($item['item_description'])) : ?><div class="small text-body-secondary"><?= nl2br(esc($item['item_description'])) ?></div><?php endif ?></td>
                                 <td class="text-end text-nowrap"><?= esc(format_qty($item['quantity'])) ?> <span class="small text-body-secondary"><?= esc($item['unit_code']) ?></span></td>
                                 <td class="text-end text-nowrap"><?= esc(format_price($item['unit_price'])) ?></td>
                                 <td class="text-end text-nowrap"><?= (float) $item['discount_amount'] > 0 ? esc(format_idr($item['discount_amount'])) : '<span class="text-body-secondary">-</span>' ?></td>

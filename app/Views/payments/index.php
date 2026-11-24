@@ -14,7 +14,7 @@ $filtered = array_filter($filters) !== [];
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'payments', 
     'title'    => lang('Payments.payments'),
     'subtitle' => lang('Payments.listSubtitle'),
 ]) ?>

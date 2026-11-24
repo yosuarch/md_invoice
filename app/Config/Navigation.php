@@ -41,8 +41,11 @@ class Navigation extends BaseConfig
     public array $sidebar = [
         '' => [
             ['label' => 'Nav.dashboard', 'uri' => '/', 'icon' => 'speedometer2', 'exact' => true],
+            ['label' => 'Nav.tasks', 'uri' => 'tasks', 'icon' => 'check2-square'],
+            ['label' => 'Nav.help', 'uri' => 'help', 'icon' => 'question-circle'],
         ],
         'Nav.sales' => [
+            ['label' => 'Nav.contracts',  'uri' => 'contracts',  'icon' => 'file-earmark-ruled', 'permission' => 'contracts.view'],
             ['label' => 'Nav.proposals',  'uri' => 'proposals',  'icon' => 'file-earmark-text', 'permission' => 'proposals.view'],
             ['label' => 'Nav.activities', 'uri' => 'activities', 'icon' => 'calendar-check', 'permission' => 'crm.view'],
             ['label' => 'Nav.deliveries', 'uri' => 'deliveries', 'icon' => 'truck',             'permission' => 'deliveries.view'],
@@ -53,6 +56,10 @@ class Navigation extends BaseConfig
             ['label' => 'Nav.creditNotes', 'uri' => 'credit-notes', 'icon' => 'arrow-return-left', 'permission' => 'credit_notes.manage'],
             ['label' => 'Nav.reports', 'uri' => 'reports',      'icon' => 'bar-chart-line',    'permission' => 'reports.view'],
         ],
+        'Nav.purchasing' => [
+            ['label' => 'Nav.purchaseOrders', 'uri' => 'purchase-orders', 'icon' => 'cart-check', 'permission' => 'purchases.view'],
+            ['label' => 'Nav.vendors', 'uri' => 'vendors', 'icon' => 'shop', 'permission' => 'vendors.view'],
+        ],
         'Nav.masterData' => [
             ['label' => 'Nav.customers', 'uri' => 'customers', 'icon' => 'building', 'permission' => 'customers.view'],
             ['label' => 'Nav.contacts', 'uri' => 'contacts', 'icon' => 'person-lines-fill', 'permission' => 'customers.view'],
@@ -62,6 +69,7 @@ class Navigation extends BaseConfig
         'Nav.administration' => [
             ['label' => 'Nav.settings', 'uri' => 'settings',  'icon' => 'gear',         'permission' => 'settings.manage'],
             ['label' => 'Nav.users', 'uri' => 'users',     'icon' => 'people',       'permission' => 'users.manage'],
+            ['label' => 'Nav.deletions', 'uri' => 'deletions', 'icon' => 'trash3', 'permission' => 'records.delete_approve'],
             ['label' => 'Nav.auditLog', 'uri' => 'audit-log', 'icon' => 'journal-text', 'permission' => 'audit.view'],
         ],
     ];

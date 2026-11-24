@@ -360,33 +360,7 @@ final class CustomerService
      */
     private function regionError(string $province, string $city, string $district, ?array $current): ?array
     {
-        $province = trim($province);
-        $city     = trim($city);
-        $district = trim($district);
-        $same     = static fn (string $a, ?string $b): bool => mb_strtolower($a) === mb_strtolower((string) $b);
-
-        if ($current !== null && $same($province, $current['province']) && $same($city, $current['city']) && $same($district, $current['district'] ?? '')) {
-            return null; // unchanged (may be legacy free text)
-        }
-
-        $regions = new \App\Models\RegionModel();
-        $code    = $province !== '' ? $regions->provinceCode($province) : null;
-
-        if ($province !== '' && $code === null) {
-            return ['province' => lang('Customers.selectProvinceFromList')];
-        }
-
-        $cityCode = $city !== '' && $code !== null ? $regions->childCode($code, $city) : null;
-
-        if ($city !== '' && $cityCode === null) {
-            return ['city' => lang('Customers.selectCityOfProvince')];
-        }
-
-        if ($district !== '' && ($cityCode === null || $regions->childCode($cityCode, $district) === null)) {
-            return ['district' => lang('Customers.selectDistrictOfCity')];
-        }
-
-        return null;
+        return (new \App\Models\RegionModel())->chainError($province, $city, $district, $current);
     }
 
     /**

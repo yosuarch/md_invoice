@@ -43,6 +43,10 @@ final class OrderFiles
 
             if ($agreement !== null) {
                 $prints[] = $this->print(lang('Orders.proposalNo', [$proposal['cpl_id']]), 'Surat Perintah Kerja ' . $agreement['agreement_number'], "proposals/{$pid}/agreement/pdf", 'file-earmark-check', false, 'agreement', $pid);
+
+                foreach ((new \App\Models\AgreementAddendumModel())->forAgreement((int) $agreement['id']) as $addendum) {
+                    $prints[] = $this->print(lang('Orders.proposalNo', [$proposal['cpl_id']]), 'Adendum SPK ' . $addendum['addendum_number'], "proposals/{$pid}/addendum/{$addendum['addendum_no']}/pdf", 'file-earmark-diff', false, 'addendum', (int) $addendum['id']);
+                }
             }
         }
 

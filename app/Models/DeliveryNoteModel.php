@@ -100,7 +100,7 @@ class DeliveryNoteModel extends BaseModel
             default         => 'bg-secondary',
         };
 
-        return '<span class="badge ' . $class . '">' . esc(code_label('deliveryStatus', $status, self::STATUSES[$status])) . '</span>';
+        return '<span class="badge ' . $class . '" ' . status_tip('delivery', $status) . '>' . esc(code_label('deliveryStatus', $status, self::STATUSES[$status])) . '</span>';
     }
 
     /**

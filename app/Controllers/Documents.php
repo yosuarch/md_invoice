@@ -44,6 +44,21 @@ class Documents extends BaseController
     }
 
     /**
+     * Adendum SPK of a proposal.
+     *
+     * @param int $id Proposal id.
+     * @param int $no Addendum number (1, 2, ...).
+     *
+     * @return ResponseInterface
+     */
+    public function addendum(int $id, int $no): ResponseInterface
+    {
+        $this->guardProposal($id);
+
+        return $this->render(static fn (PrintDocuments $p): array => $p->addendum($id, $no));
+    }
+
+    /**
      * Invoice.
      *
      * @param int $id Invoice id.

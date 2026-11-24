@@ -14,8 +14,8 @@ class ProductModel extends BaseModel
     public const TYPES = ['GOODS' => 'Goods', 'SERVICE' => 'Service'];
 
     protected $table         = 'product_list';
-    protected $allowedFields = ['pl_sku', 'pl_title', 'pl_alias', 'pl_description', 'image_path', 'pl_type', 'unit_id', 'pl_price', 'pl_price_incl_tax', 'pl_min_price', 'tax_rate_id', 'is_active'];
-    protected array $nullable  = ['pl_alias', 'pl_description', 'image_path', 'tax_rate_id', 'pl_min_price'];
+    protected $allowedFields = ['pl_sku', 'pl_title', 'pl_alias', 'pl_description', 'image_path', 'pl_type', 'category_id', 'unit_id', 'pl_price', 'pl_price_incl_tax', 'pl_min_price', 'tax_rate_id', 'is_active'];
+    protected array $nullable  = ['pl_alias', 'pl_description', 'image_path', 'tax_rate_id', 'pl_min_price', 'category_id'];
     protected array $lowercase = ['pl_title', 'pl_alias'];
     protected array $fieldLabels = ['pl_sku' => 'SKU', 'pl_description' => 'Description', 'pl_type' => 'Type', 'pl_price' => 'Default price', 'tax_rate_id' => 'Tax'];
 
@@ -31,6 +31,7 @@ class ProductModel extends BaseModel
         'pl_alias'    => 'permit_empty|max_length[200]',
         'pl_description' => 'permit_empty|max_length[2000]',
         'pl_type'     => 'required|in_list[GOODS,SERVICE]',
+        'category_id' => 'permit_empty|is_natural_no_zero|is_not_unique[product_category.id]',
         'unit_id'     => 'required|is_natural_no_zero|is_not_unique[unit_of_measurement.id]',
         'pl_price'    => 'required|decimal|greater_than_equal_to[0]',
         'pl_price_incl_tax' => 'permit_empty|in_list[0,1]',
@@ -50,14 +51,16 @@ class ProductModel extends BaseModel
      * List query with search and status filter, joined with unit and tax codes.
      *
      * @param string $search Matches SKU, title or alias.
-     * @param string $status '' (all), 'active' or 'inactive'.
+     * @param string $status   '' (all), 'active' or 'inactive'.
+     * @param int    $category Category id (0 = all).
      *
      * @return $this
      */
-    public function search(string $search, string $status): self
+    public function search(string $search, string $status, int $category = 0): self
     {
-        $this->select('product_list.*, unit_of_measurement.code AS unit_code, tax_rate.code AS tax_code, tax_rate.rate AS tax_rate')
+        $this->select('product_list.*, unit_of_measurement.code AS unit_code, tax_rate.code AS tax_code, tax_rate.rate AS tax_rate, product_category.name AS category_name')
             ->join('unit_of_measurement', 'unit_of_measurement.id = product_list.unit_id', 'left')
+            ->join('product_category', 'product_category.id = product_list.category_id', 'left')
             ->join('tax_rate', 'tax_rate.id = product_list.tax_rate_id', 'left')
             ->orderBy('product_list.pl_title');
 
@@ -71,6 +74,10 @@ class ProductModel extends BaseModel
 
         if ($status === 'active' || $status === 'inactive') {
             $this->where('product_list.is_active', $status === 'active' ? 1 : 0);
+        }
+
+        if ($category > 0) {
+            $this->where('product_list.category_id', $category);
         }
 
         return $this;

@@ -27,7 +27,7 @@ $reasonType = form_value('reason_type');
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'invoices', 
     'title'      => lang('CreditNotes.newCreditNote'),
     'subtitle'   => lang('Payments.invoiceCustomer', [$number, up($invoice['customer_name'])]),
     'breadcrumb' => [[lang('Invoices.invoices'), site_url('invoices')], [$number, site_url("invoices/{$iid}")], [lang('CreditNotes.creditNote'), '']],
@@ -66,7 +66,7 @@ $reasonType = form_value('reason_type');
             </div>
         <?php endif ?>
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
+            <table class="table align-middle mb-0 table-lines">
                 <thead class="table-light small">
                     <tr>
                         <th class="ps-3"><?= lang('App.description') ?></th>
@@ -89,7 +89,7 @@ $reasonType = form_value('reason_type');
                             data-tax-rate="<?= esc((string) $line['tax_rate'], 'attr') ?>" data-remaining="<?= esc(bccomp($remaining, '0', 3) > 0 ? $remaining : '0', 'attr') ?>"
                             data-price="<?= esc(decimal_input($line['unit_price']), 'attr') ?>" data-base="<?= esc((string) $line['price_base'], 'attr') ?>"
                             data-price-incl="<?= esc((string) ($line['unit_price_incl'] ?? ''), 'attr') ?>" data-discount-incl="<?= esc((string) ($line['discount_incl'] ?? ''), 'attr') ?>" class="<?= isset($errors['lines.' . $lid]) ? 'table-danger' : '' ?>">
-                            <td class="ps-3">
+                            <td class="ps-3 line-title">
                                 <?= esc(up($line['item_title'])) ?>
                                 <div class="small text-body-secondary"><?= esc(item_type_label($line['item_type'])) ?><?= (float) $line['discount_amount'] > 0 ? ' · ' . esc(lang('CreditNotes.discountShort', [format_idr($line['discount_amount'])])) : '' ?></div>
                             </td>
@@ -104,7 +104,7 @@ $reasonType = form_value('reason_type');
                         </tr>
                     <?php endforeach ?>
                     <tr>
-                        <td class="ps-3" colspan="3">
+                        <td class="ps-3 line-title" colspan="3">
                             <?= lang('CreditNotes.shippingCost') ?>
                             <div class="small text-body-secondary"><?= esc(lang('CreditNotes.notYetCredited', [format_idr($shipping)])) ?></div>
                         </td>

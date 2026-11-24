@@ -139,19 +139,21 @@ Restart PHP-FPM / Apache after changing `php.ini` or enabling extensions (PDFs f
 
 ## 6. Scheduled jobs (daily)
 
-Two daily jobs, run as the web server user (so both can write to `writable/`). Errors go to `writable/logs`.
+Three daily jobs, run as the web server user (so they can write to `writable/`). Errors go to `writable/logs`.
 
 | Time | Command | What it does |
 |---|---|---|
 | 00:05 | `php spark invoices:mark-overdue` | marks unpaid invoices past their due date as OVERDUE (idempotent) |
+| 00:10 | `php spark contracts:check` | contracts past their end date → EXPIRED, fully invoiced and paid customer contracts → COMPLETED, reminder tasks + notifications (30 days before the end, 80 % / 100 % of the value; once each). Idempotent; also runs at most hourly when the contract list or dashboard opens |
 | 00:30 | `php spark backup:create --prune` | backup of the database and uploaded files, removes old scheduled backups (§7) |
 
 - Linux cron (as the web server user):
   ```cron
   5 0 * * * cd /var/www/md-invoice && php spark invoices:mark-overdue >> writable/logs/cron.log 2>&1
+  10 0 * * * cd /var/www/md-invoice && php spark contracts:check >> writable/logs/cron.log 2>&1
   30 0 * * * cd /var/www/md-invoice && php spark backup:create --prune >> writable/logs/cron.log 2>&1
   ```
-- Windows Task Scheduler: two daily tasks, program `php.exe`, "Start in" = the app folder, run whether the user is logged on or not: at 00:05 with arguments `spark invoices:mark-overdue`, at 00:30 with arguments `spark backup:create --prune`. Then a third task copies the backup folder off the server (§7).
+- Windows Task Scheduler: three daily tasks, program `php.exe`, "Start in" = the app folder, run whether the user is logged on or not: at 00:05 with arguments `spark invoices:mark-overdue`, at 00:10 with `spark contracts:check`, at 00:30 with `spark backup:create --prune`. Then another task copies the backup folder off the server (§7).
 
 ## 7. Backups and restore
 

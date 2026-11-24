@@ -16,8 +16,9 @@ class AgreementModel extends BaseModel
     protected $allowedFields = [
         'agreement_number', 'proposal_id', 'agreement_date', 'completion_date', 'client_signatory_name', 'client_signatory_position',
         'client_signatory_nip', 'store_signatory_name', 'store_signatory_position', 'terms', 'created_by',
+        'revision_no', 'customer_reference', 'customer_reference_date',
     ];
-    protected array $nullable    = ['completion_date', 'client_signatory_position', 'client_signatory_nip', 'store_signatory_position', 'terms'];
+    protected array $nullable    = ['completion_date', 'client_signatory_position', 'client_signatory_nip', 'store_signatory_position', 'terms', 'revision_no', 'customer_reference', 'customer_reference_date'];
     protected array $fieldLabels = [
         'agreement_date'            => 'Agreement date',
         'completion_date'           => 'Completion date',
@@ -27,6 +28,8 @@ class AgreementModel extends BaseModel
         'store_signatory_name'      => 'Store signatory',
         'store_signatory_position'  => 'Store signatory position',
         'terms'                     => 'Clauses',
+        'customer_reference'        => 'School order letter no.',
+        'customer_reference_date'   => 'School order letter date',
     ];
 
     protected $validationRules = [
@@ -38,6 +41,8 @@ class AgreementModel extends BaseModel
         'store_signatory_name'      => 'required|max_length[128]',
         'store_signatory_position'  => 'permit_empty|max_length[64]',
         'terms'                     => 'permit_empty|max_length[10000]',
+        'customer_reference'        => 'permit_empty|max_length[64]',
+        'customer_reference_date'   => 'permit_empty|valid_date[Y-m-d]',
     ];
 
     /**

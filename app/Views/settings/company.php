@@ -4,7 +4,7 @@
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'settings', 
     'title'      => lang('Settings.company'),
     'subtitle'   => lang('Settings.companySubtitle'),
     'breadcrumb' => [[lang('Settings.settings'), site_url('settings')], [lang('Settings.company'), '']],
@@ -42,9 +42,16 @@
                         <?= field_error('email') ?>
                     </div>
                     <div class="col-12">
-                        <label for="address" class="form-label"><?= lang('Settings.address') ?></label>
-                        <textarea class="form-control<?= invalid('address') ?>" id="address" name="address" rows="3"><?= esc(form_value('address', $profile)) ?></textarea>
+                        <label for="address" class="form-label"><?= lang('Settings.addressStreet') ?></label>
+                        <textarea class="form-control<?= invalid('address') ?>" id="address" name="address" rows="2" placeholder="<?= esc(lang('Settings.addressStreetHint'), 'attr') ?>"><?= esc(form_value('address', $profile)) ?></textarea>
                         <?= field_error('address') ?>
+                    </div>
+                    <?= view('components/region_selects', ['record' => $profile, 'regions' => $regions, 'colClass' => 'col-12 col-md-6']) ?>
+                    <div class="col-12 col-md-6">
+                        <label for="postal_code" class="form-label"><?= lang('Customers.postalCode') ?></label>
+                        <input type="text" class="form-control<?= invalid('postal_code') ?>" id="postal_code" name="postal_code" maxlength="5" inputmode="numeric" pattern="[0-9]{5}"
+                               value="<?= esc(form_value('postal_code', $profile)) ?>">
+                        <?= field_error('postal_code') ?>
                     </div>
                     <div class="col-12">
                         <label for="default_bank_account_id" class="form-label"><?= lang('Settings.defaultBank') ?></label>
@@ -65,8 +72,22 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="document_city" class="form-label"><?= lang('Settings.documentCity') ?></label>
-                        <input type="text" class="form-control<?= invalid('document_city') ?>" id="document_city" name="document_city" maxlength="100"
-                               placeholder="<?= esc(lang('Settings.documentCityHint'), 'attr') ?>" value="<?= esc(form_value('document_city', $profile)) ?>">
+                        <?php
+                        $docCity = form_value('document_city', $profile);
+                        $found   = false;
+                        ?>
+                        <select class="form-select<?= invalid('document_city') ?>" id="document_city" name="document_city">
+                            <option value=""><?= lang('Settings.documentCityNone') ?></option>
+                            <?php foreach ($places as $province => $list) : ?>
+                                <optgroup label="<?= esc($province, 'attr') ?>">
+                                    <?php foreach ($list as $place) : ?>
+                                        <?php $sel = ! $found && mb_strtolower($place) === mb_strtolower(trim($docCity)); $found = $found || $sel ?>
+                                        <option value="<?= esc($place, 'attr') ?>"<?= $sel ? ' selected' : '' ?>><?= esc($place) ?></option>
+                                    <?php endforeach ?>
+                                </optgroup>
+                            <?php endforeach ?>
+                            <?php if (! $found && trim($docCity) !== '') : ?><option value="<?= esc($docCity, 'attr') ?>" selected><?= esc($docCity) ?> (<?= lang('Customers.notInList') ?>)</option><?php endif ?>
+                        </select>
                         <?= field_error('document_city') ?>
                         <div class="form-text"><?= lang('Settings.documentCityHelp') ?></div>
                     </div>

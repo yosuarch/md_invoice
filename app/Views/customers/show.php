@@ -45,11 +45,11 @@ if ($canManage) {
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'      => $name,
     'subtitle'   => $subtitle,
     'breadcrumb' => [[lang('Customers.customers'), site_url('customers')], [$name, '']],
-    'actions'    => $actions,
+    'actions'    => $actions . ' ' . view('components/deletion_request', ['type' => 'customer', 'record' => $customer]),
 ]) ?>
 
 <div class="row g-3">

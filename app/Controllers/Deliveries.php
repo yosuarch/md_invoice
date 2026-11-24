@@ -70,7 +70,24 @@ class Deliveries extends BaseController
             'events'    => (new DeliveryEventModel())->forNote($id),
             'flow'      => (new \App\Services\OrderFlow())->forInvoice((int) $note['invoice_id']),
             'canManage' => user_can('deliveries.manage'),
+            'dropship'  => user_can('purchases.view') ? (new \App\Services\PurchaseOrderService())->dropshipForDelivery($id) : [],
+            'dropReceipts' => user_can('purchases.view') ? (new \App\Models\GoodsReceiptModel())->select('goods_receipt.*, purchase_order.po_number, purchase_order.id AS po_id')
+                ->join('purchase_order', 'purchase_order.id = goods_receipt.purchase_order_id')->where('goods_receipt.delivery_note_id', $id)->findAll() : [],
         ]);
+    }
+
+    /**
+     * Record the vendor's goods receipt of direct-to-school purchase orders from this delivered note / BAST.
+     *
+     * @param int $id Delivery note id.
+     *
+     * @return RedirectResponse
+     */
+    public function vendorReceipt(int $id): RedirectResponse
+    {
+        $this->guardDelivery($id);
+
+        return $this->runAction($id, lang('Purchases.dropshipRecorded'), fn () => (new \App\Services\PurchaseOrderService())->receiveFromDelivery($id, $this->userId()));
     }
 
     /**
@@ -98,6 +115,7 @@ class Deliveries extends BaseController
 
         return view('deliveries/form', [
             'invoice'   => $invoice,
+            'addressOptions' => (new \App\Models\CustomerAddressModel())->pickerOptions((int) $invoice['customer_id']),
             'note'      => [
                 'ship_date'        => date('Y-m-d'),
                 'shipment_id'      => $invoice['shipment_id'],
@@ -152,8 +170,11 @@ class Deliveries extends BaseController
             return redirect()->to("deliveries/{$id}")->with('error', lang('Messages.deliveryEditOpenOnly'));
         }
 
+        $invoice = $this->findOr404((new InvoiceModel())->withDetails(), $note['invoice_id']);
+
         return view('deliveries/form', [
-            'invoice'   => $this->findOr404((new InvoiceModel())->withDetails(), $note['invoice_id']),
+            'invoice'   => $invoice,
+            'addressOptions' => (new \App\Models\CustomerAddressModel())->pickerOptions((int) $invoice['customer_id']),
             'note'      => $note,
             'lines'     => (new DeliveryNoteItemModel())->forNote($id),
             'shipments' => $this->shipmentOptions(),

@@ -21,7 +21,7 @@ $newUrl    = site_url('proposals/new' . ($customer !== null ? '?customer=' . $cu
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'proposals', 
     'title'    => lang('Proposals.proposals'),
     'subtitle' => $customer !== null ? lang('Proposals.listFor', [up($customer['cl_organization_name'])]) : lang('Proposals.listSubtitle'),
     'actions'  => $canManage ? '<a href="' . $newUrl . '" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>' . esc(lang('Proposals.newProposal')) . '</a>' : '',
@@ -40,6 +40,7 @@ $newUrl    = site_url('proposals/new' . ($customer !== null ? '?customer=' . $cu
                 <option value=""><?= lang('App.all') ?></option>
                 <option value="open"<?= $filters['status'] === 'open' ? ' selected' : '' ?>><?= lang('Proposals.statusOpen') ?></option>
                 <option value="to_invoice"<?= $filters['status'] === 'to_invoice' ? ' selected' : '' ?>><?= lang('Proposals.statusToInvoice') ?></option>
+                <option value="price_pending"<?= $filters['status'] === 'price_pending' ? ' selected' : '' ?>><?= lang('Proposals.statusPricePending') ?></option>
                 <?php foreach (array_keys(ProposalWorkflow::LABELS) as $code) : ?>
                     <option value="<?= $code ?>"<?= $filters['status'] === $code ? ' selected' : '' ?>><?= esc(ProposalWorkflow::label($code)) ?></option>
                 <?php endforeach ?>
@@ -98,7 +99,7 @@ $newUrl    = site_url('proposals/new' . ($customer !== null ? '?customer=' . $cu
                         </td>
                         <td class="small"><?= esc(up($p['rep_name'] ?? '')) ?></td>
                         <td class="text-end text-nowrap"><?= esc(format_idr($p['grand_total'])) ?></td>
-                        <td><?= proposal_status_badge($p['status_code']) ?></td>
+                        <td><?= proposal_status_badge($p['status_code']) ?><?= ($p['price_approval'] ?? '') === 'PENDING' ? ' <span class="badge bg-warning-subtle text-warning-emphasis border" title="' . esc(lang('Proposals.priceBadgePending'), 'attr') . '"><i class="bi bi-shield-exclamation"></i></span>' : '' ?></td>
                     </tr>
                 <?php endforeach ?>
                 <?php if ($proposals === []) : ?>

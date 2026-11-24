@@ -73,6 +73,11 @@ final class InvoiceService
                 throw new RuntimeException(lang('Messages.invoiceOnlyApproved'));
             }
 
+            // A contract with a payment schedule is invoiced per stage (ContractStageService), not as one invoice.
+            if (! empty($proposal['contract_id']) && ContractService::hasSchedule((int) $proposal['contract_id'])) {
+                throw new RuntimeException(lang('Contracts.projectInvoicedByStage'));
+            }
+
             $existing = $this->invoices->activeForProposal($proposalId);
 
             if ($existing !== []) {
@@ -119,6 +124,55 @@ final class InvoiceService
                 'payment_term_id'   => $termId,
                 'payment_method_id' => $this->optionalLookupId(new PaymentMethodModel(), 'TRANSFER'),
                 'shipment_id'       => $proposal['shipment_id'],
+                'bank_account_id'   => $profile['default_bank_account_id'] ?? null,
+                'status_id'         => $this->statuses->idForCode(InvoiceWorkflow::DRAFT),
+                'funding_source_id' => $proposal['funding_source_id'],
+                'sales_rep_id'      => $proposal['sales_rep_id'],
+                'created_by'        => $userId,
+            ] + $this->headerTotals($totals, '0'));
+
+            if ($id === false) {
+                throw new ValidationFailed($this->invoices->errors());
+            }
+
+            DocumentLines::sync($this->items, 'invoice_id', 'quantity', (int) $id, $lines, $totals, []);
+
+            return (int) $id;
+        });
+    }
+
+    /**
+     * DRAFT invoice of a project payment stage (lines prepared by ContractStageService::createInvoice()).
+     *
+     * @param int                        $proposalId Project proposal (approved).
+     * @param int                        $stageId    Contract stage.
+     * @param list<array<string, mixed>> $lines      Invoice lines.
+     * @param int                        $userId     Creating user.
+     *
+     * @return int Invoice id.
+     */
+    public function createForStage(int $proposalId, int $stageId, array $lines, int $userId): int
+    {
+        return Transaction::run(function () use ($proposalId, $stageId, $lines, $userId): int {
+            $proposal = (new \App\Models\ProposalModel())->find($proposalId) ?? throw new RuntimeException(lang('Messages.notFoundProposal'));
+            $customer = (new CustomerModel())->find((int) $proposal['customer_id']) ?? throw new RuntimeException(lang('Messages.notFoundCustomer'));
+            $termId   = $proposal['payment_term_id'] !== null ? (int) $proposal['payment_term_id'] : $this->defaultPaymentTermId($customer);
+            $today    = date('Y-m-d');
+            $profile  = (new CompanyProfileModel())->getProfile();
+            $totals   = DocumentTotals::calculate($lines);
+
+            $id = $this->invoices->insert([
+                'invoice_number'    => InvoiceModel::DRAFT_PREFIX . bin2hex(random_bytes(8)),
+                'customer_id'       => (int) $customer['id'],
+                'proposal_id'       => $proposalId,
+                'contract_stage_id' => $stageId,
+                'billing_address'   => $this->defaultBillingAddress((int) $customer['id']),
+                'customer_tax_id'   => $customer['cl_tax_id'],
+                'issue_date'        => $today,
+                'due_date'          => $this->dueDate($today, $termId),
+                'payment_term_id'   => $termId,
+                'payment_method_id' => $this->optionalLookupId(new PaymentMethodModel(), 'TRANSFER'),
+                'shipment_id'       => null,
                 'bank_account_id'   => $profile['default_bank_account_id'] ?? null,
                 'status_id'         => $this->statuses->idForCode(InvoiceWorkflow::DRAFT),
                 'funding_source_id' => $proposal['funding_source_id'],

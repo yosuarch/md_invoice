@@ -78,6 +78,12 @@ final class ProtectionTriggers
 
             'trg_prev_no_update' => ['proposal_revision', 'UPDATE', 'TRUE', 'proposal revisions are append-only'],
             'trg_prev_no_delete' => ['proposal_revision', 'DELETE', 'TRUE', 'proposal revisions are append-only'],
+            'trg_ppa_no_update'  => ['proposal_price_approval', 'UPDATE', 'TRUE', 'price approvals are append-only'],
+            'trg_ppa_no_delete'  => ['proposal_price_approval', 'DELETE', 'TRUE', 'price approvals are append-only'],
+            'trg_add_no_update'  => ['agreement_addendum', 'UPDATE', 'TRUE', 'SPK addenda are append-only'],
+            'trg_add_no_delete'  => ['agreement_addendum', 'DELETE', 'TRUE', 'SPK addenda are append-only'],
+            'trg_cadd_no_update' => ['contract_addendum', 'UPDATE', 'TRUE', 'Contract addenda are append-only'],
+            'trg_cadd_no_delete' => ['contract_addendum', 'DELETE', 'TRUE', 'Contract addenda are append-only'],
             'trg_att_no_delete'  => ['attachment', 'DELETE', 'TRUE', 'attachments are never deleted (they are removed with a soft delete)'],
             'trg_att_fixed'      => ['attachment', 'UPDATE',
                 'NEW.file_path <> OLD.file_path OR NEW.entity_type <> OLD.entity_type OR NEW.entity_id <> OLD.entity_id',

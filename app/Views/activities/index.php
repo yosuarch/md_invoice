@@ -19,7 +19,7 @@ $returnTo = 'activities?' . http_build_query(array_filter($filters));
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'tasks', 
     'title'    => lang('Activities.activities'),
     'subtitle' => lang('Activities.listSubtitle'),
 ]) ?>

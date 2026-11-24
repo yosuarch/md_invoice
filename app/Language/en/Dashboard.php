@@ -26,4 +26,6 @@ return [
     'minChars' => 'Type at least 2 characters: number, school name or NPSN.',
     'nothingFound' => 'Nothing found for “{0}”.',
     'allResults' => 'All results',
+    'contractsAttention' => 'Contracts to watch',
+    'contractsAttentionNote' => 'expiring soon or nearly used',
 ];

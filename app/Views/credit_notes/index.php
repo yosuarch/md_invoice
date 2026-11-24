@@ -13,7 +13,7 @@ $filtered = array_filter($filters) !== [];
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'invoices', 
     'title'    => lang('CreditNotes.creditNotes'),
     'subtitle' => lang('CreditNotes.listSubtitle'),
 ]) ?>

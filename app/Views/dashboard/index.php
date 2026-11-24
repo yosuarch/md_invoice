@@ -16,6 +16,8 @@ use App\Services\ProposalWorkflow;
 
 <?= $this->section('content') ?>
 
+<?= view('components/page_header', ['title' => lang('Dashboard.dashboard'), 'help' => 'start']) ?>
+
 <?php if (isset($error)) : ?>
     <div class="alert alert-danger"><?= esc($error) ?></div>
 <?php endif ?>
@@ -48,7 +50,7 @@ use App\Services\ProposalWorkflow;
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover table-striped align-middle mb-0">
+                        <table class="table table-hover table-striped align-middle mb-0 table-stack">
                             <thead class="table-dark">
                                 <tr>
                                     <th><?= lang('Payments.invoice') ?></th>
@@ -89,13 +91,15 @@ use App\Services\ProposalWorkflow;
         <?php if ($followUps !== null) : ?>
             <div class="card shadow-sm mb-3">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold"><i class="bi bi-calendar-check me-1"></i><?= lang('Activities.myFollowUps') ?></span>
-                    <a href="<?= site_url('activities') ?>" class="btn btn-link btn-sm"><?= lang('Activities.viewAllLink') ?></a>
+                    <span class="fw-semibold"><i class="bi bi-check2-square me-1"></i><?= lang('Tasks.myTasks') ?></span>
+                    <span>
+                        <a href="<?= site_url('tasks/new') ?>" class="btn btn-link btn-sm"><i class="bi bi-plus-lg"></i> <?= lang('Tasks.new') ?></a>
+                        <a href="<?= site_url('tasks') ?>" class="btn btn-link btn-sm"><?= lang('Activities.viewAllLink') ?></a>
+                    </span>
                 </div>
                 <div class="list-group list-group-flush">
-                    <?php $users = \App\Services\UserService::activeOptions() ?>
-                    <?php foreach ($followUps as $a) : ?>
-                        <?= view('components/activity_item', ['a' => $a, 'showSchool' => true, 'returnTo' => '/', 'users' => $users], ['saveData' => false]) ?>
+                    <?php foreach ($followUps as $t) : ?>
+                        <?= view('tasks/_item', ['t' => $t, 'returnTo' => '/'], ['saveData' => false]) ?>
                     <?php endforeach ?>
                     <?php if ($followUps === []) : ?><div class="list-group-item small text-body-secondary"><?= lang('Activities.nothingDue') ?></div><?php endif ?>
                 </div>

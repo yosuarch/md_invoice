@@ -21,4 +21,7 @@ return [
     'clausesHelp' => 'One clause per line; printed as a numbered list. Have the standard clauses reviewed once and save them in Settings → Company profile.',
     'create' => 'Create agreement',
     'save' => 'Save agreement',
+    'customerReference' => 'School order letter no.',
+    'customerReferenceHelp' => 'The school\'s own order letter (surat pesanan), if any; upload the letter as an attachment. Printed on the SPK and the invoice.',
+    'customerReferenceDate' => 'Letter date',
 ];

@@ -90,4 +90,6 @@ return [
     'previous' => 'Previous',
     'next' => 'Next',
     'last' => 'Last',
+    'pickAddress' => 'Use a saved address…',
+    'storeAddress' => 'Our store',
 ];

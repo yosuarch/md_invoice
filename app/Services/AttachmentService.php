@@ -12,7 +12,8 @@ use Config\Documents;
 use RuntimeException;
 
 /**
- * Files attached to the documents of an order (proposal, invoice, payment, delivery note).
+ * Files attached to the documents of an order (proposal, invoice, payment, delivery note), and to vendors
+ * (quotations, price lists; vendors.view sees them, vendors.manage uploads; never part of an order or its report).
  *
  * Access follows the documents: whoever may see the proposal/invoice (AccessScope) may see and download its files.
  * Uploading needs the module's manage permission (TYPES); removing is allowed for the uploader and admins
@@ -30,6 +31,8 @@ final class AttachmentService
         'invoice'       => ['label' => 'Invoice', 'permission' => 'invoices.manage'],
         'payment'       => ['label' => 'Payment', 'permission' => 'payments.record'],
         'delivery_note' => ['label' => 'Delivery note', 'permission' => 'deliveries.manage'],
+        'vendor'        => ['label' => 'Vendor', 'permission' => 'vendors.manage'],
+        'contract'      => ['label' => 'Contract', 'permission' => 'contracts.manage'],
     ];
 
     /** Directory under WRITEPATH . 'uploads/'. */
@@ -58,6 +61,8 @@ final class AttachmentService
             'invoice'       => $scope->canInvoice($id),
             'payment'       => $scope->canInvoice((int) ((new PaymentModel())->find($id)['invoice_id'] ?? 0)),
             'delivery_note' => $scope->canInvoice((int) ((new DeliveryNoteModel())->find($id)['invoice_id'] ?? 0)),
+            'vendor'        => auth()->user()?->can('vendors.view') === true && (new \App\Models\VendorModel())->find($id) !== null,
+            'contract'      => auth()->user()?->can('contracts.view') === true && $scope->canContract($id),
             default         => false,
         };
     }
@@ -149,7 +154,7 @@ final class AttachmentService
         $file->move(WRITEPATH . 'uploads/' . $dir, $name);
 
         try {
-            return (int) $this->model->insert([
+            $id = (int) $this->model->insert([
                 'entity_type' => $type,
                 'entity_id'   => $entityId,
                 'file_name'   => self::cleanName($file->getClientName(), $ext),
@@ -157,6 +162,13 @@ final class AttachmentService
                 'mime_type'   => $mime,
                 'uploaded_by' => $userId,
             ], true);
+
+            // The signed scan of an approved contract activates it.
+            if ($type === 'contract') {
+                (new ContractService())->onSignedScan($entityId, $userId);
+            }
+
+            return $id;
         } catch (\Throwable $e) {
             @unlink(WRITEPATH . 'uploads/' . $dir . '/' . $name);
 

@@ -17,9 +17,10 @@ Mostly schools (SD, SMP, SMA, SMK, madrasahs, ...), identified by **NPSN**, scho
 
 ## Users (staff only)
 - **App Administrator** (developer): users, backups, calculation and numbering settings, audit log; full access as a fallback.
-- **Management:** sees everything and the reports; approves proposals, voids invoices, reverses payments, allows prices below minimum. No data entry.
+- **Management:** runs the whole business like the Administrator (proposals, invoices, payments, deliveries, products, vendors, purchasing, reports; no settings / system tasks) and holds the approvals: approves proposals, voids invoices, reverses payments, allows prices below minimum, approves deletion requests. May approve its own proposals (logged).
 - **Administrator:** full business administration (company settings, tax rules, lookups, customers, products, proposals, invoices, payments, deliveries) without approvals.
 - **Sales:** proposals (quotations) for their own schools; keeps their contacts, calls, visits and follow-ups (lean CRM); views their invoices and delivery notes.
+- **Every user** keeps their own task list (with or without a school); management assigns tasks to others.
 - **Finance:** invoices, payments (including withheld taxes) and credit notes.
 - **Warehouse:** delivery notes (create, ship, track, deliver, cancel) for all schools.
 - **Sales representatives** are linked to customers and documents; they do not need a login account.

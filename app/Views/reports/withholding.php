@@ -27,7 +27,7 @@ $badges = [
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'reports', 
     'title'      => lang('Reports.recon'),
     'subtitle'   => lang('Reports.reconSubtitle', [format_date($from), format_date($to)]),
     'breadcrumb' => [[lang('Reports.reports'), site_url('reports')], [lang('Reports.withholding'), '']],

@@ -11,7 +11,7 @@ $me = (int) auth()->id();
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'system', 
     'title'    => lang('Users.users'),
     'subtitle' => lang('Users.subtitle'),
     'actions'  => '<a href="' . site_url('users/new') . '" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>' . esc(lang('Users.addUser')) . '</a>',

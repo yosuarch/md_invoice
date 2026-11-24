@@ -50,10 +50,18 @@ final class OrderTimeline
             $add($r['created_at'], 'REVISION', '#' . $r['revision_no'] . ' · ' . format_amount($r['grand_total']) . ($r['note'] ? ' · ' . $r['note'] : ''), $r['created_by']);
         }
 
+        foreach ($db->table('proposal_price_approval')->where('proposal_id', $proposalId)->orderBy('id')->get()->getResultArray() as $a) {
+            $add($a['created_at'], 'PRICE_' . $a['action'], count(json_decode((string) $a['lines'], true) ?: []) . ' baris' . ($a['note'] ? ' · ' . $a['note'] : ''), $a['created_by']);
+        }
+
         $agreement = $db->table('agreement')->where('proposal_id', $proposalId)->where('deleted_at', null)->get()->getRowArray();
 
         if ($agreement !== null) {
             $add($agreement['created_at'], 'AGREEMENT', (string) $agreement['agreement_number'], $agreement['created_by']);
+
+            foreach ($db->table('agreement_addendum')->where('agreement_id', $agreement['id'])->orderBy('id')->get()->getResultArray() as $ad) {
+                $add($ad['created_at'], 'ADDENDUM', $ad['addendum_number'] . ' · ' . format_amount($ad['old_grand_total']) . ' → ' . format_amount($ad['new_grand_total']) . ($ad['reason'] ? ' · ' . $ad['reason'] : ''), $ad['created_by']);
+            }
         }
 
         $entities = ['proposal' => [$proposalId], 'invoice' => [], 'payment' => [], 'delivery_note' => []];

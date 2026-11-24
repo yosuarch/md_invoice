@@ -44,6 +44,17 @@ $title = $isNew ? lang('Agreements.newSpk') : lang('Agreements.spkNo', [$agreeme
                         <?= field_error('completion_date') ?>
                         <div class="form-text"><?= lang('Agreements.completionHelp') ?></div>
                     </div>
+                    <div class="col-12 col-md-6">
+                        <label for="customer_reference" class="form-label"><?= lang('Agreements.customerReference') ?></label>
+                        <input type="text" class="form-control<?= invalid('customer_reference') ?>" id="customer_reference" name="customer_reference" maxlength="64" value="<?= esc(form_value('customer_reference', $agreement)) ?>">
+                        <?= field_error('customer_reference') ?>
+                        <div class="form-text"><?= lang('Agreements.customerReferenceHelp') ?></div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="customer_reference_date" class="form-label"><?= lang('Agreements.customerReferenceDate') ?></label>
+                        <input type="date" class="form-control<?= invalid('customer_reference_date') ?>" id="customer_reference_date" name="customer_reference_date" value="<?= esc(form_value('customer_reference_date', $agreement)) ?>">
+                        <?= field_error('customer_reference_date') ?>
+                    </div>
                 </div>
             </div>
             <div class="card shadow-sm mb-3">

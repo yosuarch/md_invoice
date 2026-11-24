@@ -130,6 +130,6 @@ class Attachments extends BaseController
     {
         $path = (string) $this->request->getPost('return_to');
 
-        return preg_match('#^(proposals|invoices|deliveries)/\d+$#', $path) === 1 ? site_url($path) : site_url('/');
+        return preg_match('#^(proposals|invoices|deliveries|vendors|contracts)/\d+$#', $path) === 1 ? site_url($path) : site_url('/');
     }
 }

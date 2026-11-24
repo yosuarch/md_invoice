@@ -21,6 +21,7 @@ final class AccessScope
 {
     private int $userId;
     private bool $all;
+    private bool $assign;
     private ?int $repId;
 
     /**
@@ -31,6 +32,7 @@ final class AccessScope
         $this->userId = $userId ?? (int) auth()->id();
         $user         = $userId === null ? auth()->user() : (new UserModel())->findById($userId);
         $this->all    = $user !== null && $user->can('records.view_all');
+        $this->assign = $user !== null && $user->can('tasks.assign');
         $rep          = (new SalesRepModel())->forUser($this->userId);
         $this->repId  = $rep !== null ? (int) $rep['id'] : null;
     }
@@ -218,7 +220,8 @@ final class AccessScope
     }
 
     /**
-     * Limit a crm_activity query: activities of the user's schools.
+     * Limit a crm_activity query: activities of the user's schools, plus tasks they are assigned to or created;
+     * personal tasks of others only for task managers (tasks.assign).
      *
      * @param Model $query Model query on crm_activity.
      *
@@ -226,7 +229,73 @@ final class AccessScope
      */
     public function activities(Model $query): Model
     {
-        return $this->all ? $query : $query->where($this->ownCustomerSql('crm_activity.customer_id'), null, false);
+        $mine = '(crm_activity.assigned_to = ' . $this->userId . ' OR crm_activity.created_by = ' . $this->userId . ')';
+
+        if ($this->all && $this->assign) {
+            return $query;
+        }
+
+        // Personal tasks (no school): assignee, creator and task managers only; school activities follow the school.
+        $schools = $this->all ? 'crm_activity.customer_id IS NOT NULL' : '(crm_activity.customer_id IS NOT NULL AND ' . $this->ownCustomerSql('crm_activity.customer_id') . ')';
+
+        return $query->where('(' . $schools . ' OR ' . $mine . ')', null, false);
+    }
+
+    /**
+     * Limit a contract query to the user's schools.
+     *
+     * @param Model $query Model query on contract.
+     *
+     * @return Model
+     */
+    public function contracts(Model $query): Model
+    {
+        return $this->all ? $query : $query->where($this->ownCustomerSql('contract.customer_id'), null, false);
+    }
+
+    /**
+     * Whether a contract is visible (its school is).
+     *
+     * @param int $contractId Contract id.
+     *
+     * @return bool
+     */
+    public function canContract(int $contractId): bool
+    {
+        $customer = db_connect()->table('contract')->select('customer_id')->where('id', $contractId)->where('deleted_at', null)->get()->getRow();
+
+        return $customer !== null && $this->canCustomer((int) $customer->customer_id);
+    }
+
+    /**
+     * Whether an activity / task is visible: its school is visible (school activities), the user is its assignee or
+     * creator, or the user manages tasks (tasks.assign) and sees all records.
+     *
+     * @param array<string, mixed> $activity crm_activity row.
+     *
+     * @return bool
+     */
+    public function canActivity(array $activity): bool
+    {
+        if ((int) ($activity['assigned_to'] ?? 0) === $this->userId || (int) ($activity['created_by'] ?? 0) === $this->userId) {
+            return true;
+        }
+
+        if ($activity['customer_id'] === null) {
+            return $this->all && $this->assign;
+        }
+
+        return $this->canCustomer((int) $activity['customer_id']);
+    }
+
+    /**
+     * Whether the user may assign tasks to other users.
+     *
+     * @return bool
+     */
+    public function canAssignTasks(): bool
+    {
+        return $this->assign;
     }
 
     /**

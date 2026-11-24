@@ -30,6 +30,26 @@ class Lookup extends BaseController
             $q    = trim((string) $this->request->getGet('q'));
             $rows = (new ProductModel())->lineDefaults(['q' => $q], date('Y-m-d'), 20);
 
+            // Call-off of a contract: agreed prices (excl. tax) replace the list prices; agreed products first.
+            $contractId = (int) $this->request->getGet('contract');
+
+            if ($contractId > 0 && $this->scope()->canContract($contractId)) {
+                $map = (new \App\Models\ContractPriceModel())->priceMap($contractId);
+
+                foreach ($rows as &$row) {
+                    $agreed = \App\Services\ContractService::agreedPrice($map, (int) $row['id'], $row['variant_id'] ?? null);
+
+                    if ($agreed !== null) {
+                        $row['unit_price']     = $agreed;
+                        $row['price_incl_tax'] = false;
+                        $row['contract_price'] = true;
+                    }
+                }
+
+                unset($row);
+                usort($rows, static fn (array $a, array $b): int => (int) empty($a['contract_price']) <=> (int) empty($b['contract_price']));
+            }
+
             return $this->response->setJSON(['results' => $rows]);
         } catch (Throwable $e) {
             return $this->jsonError($e, 'Product lookup');
@@ -88,7 +108,17 @@ class Lookup extends BaseController
             $myRep  = (new SalesRepModel())->forUser($this->userId());
             $myId   = $myRep !== null ? (int) $myRep['id'] : null;
 
+            $contracts = new \App\Services\ContractService();
+            $auto      = $contracts->autoContract('CUSTOMER', $id);
+            $options   = [];
+
+            foreach ((new \App\Models\ContractModel())->activeOptions($id) as $cid => $label) {
+                $options[] = ['id' => $cid, 'label' => $label];
+            }
+
             return $this->response->setJSON([
+                'contracts'        => $options,
+                'auto_contract_id' => $auto['id'] ?? null,
                 'id'             => (int) $customer['id'],
                 'name'           => up($customer['cl_organization_name']),
                 'school_status'  => $customer['school_status'],

@@ -12,6 +12,7 @@ return [
     'confirm'          => 'Ya, lanjutkan',
     'close'            => 'Tutup',
     'requestFailed'    => 'Permintaan gagal (HTTP {0}). Muat ulang halaman lalu coba lagi.',
+    'helpFailed'       => 'Panduan tidak dapat dimuat. Buka dari menu Bantuan.',
     'noConnection'     => 'Tidak ada koneksi ke server. Periksa jaringan lalu coba lagi.',
     'listLoadFailed'   => 'Daftar tidak dapat dimuat. Silakan coba lagi.',
     'formatCheckFailed'=> 'Format tidak dapat diperiksa.',
@@ -33,5 +34,6 @@ return [
     'noTaxShort' => 'Tanpa pajak (0%)',
     'exclShort' => 'sebelum pajak {0}',
     'inclShort' => 'termasuk pajak {0}',
-    'belowMin' => 'Di bawah harga minimum {0}',
+    'belowMin' => 'Di bawah harga minimum {0}: perlu persetujuan manajemen',
+    'stagesTotal' => 'Total {0} %',
 ];

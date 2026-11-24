@@ -89,4 +89,6 @@ return [
     'previous' => 'Sebelumnya',
     'next' => 'Berikutnya',
     'last' => 'Terakhir',
+    'pickAddress' => 'Pakai alamat tersimpan…',
+    'storeAddress' => 'Toko kami',
 ];

@@ -7,6 +7,7 @@ use App\Models\FundingSourceModel;
 use App\Models\InvoiceStatusModel;
 use App\Models\PaymentMethodModel;
 use App\Models\PaymentTermModel;
+use App\Models\ProductCategoryModel;
 use App\Models\SchoolLevelModel;
 use App\Models\ShipmentModel;
 use App\Models\TaxRateModel;
@@ -74,6 +75,32 @@ class Lookups extends BaseConfig
             'fields'      => [
                 'code' => ['label' => 'Code', 'type' => 'text', 'help' => 'Short code printed on documents, e.g. PCS. Cannot be changed later.'],
                 'name' => ['label' => 'Name', 'type' => 'text'],
+            ],
+        ],
+        'product-categories' => [
+            'title'       => 'Product Categories',
+            'description' => 'Groups of products for the list and picker filters (building materials, stationery, ...).',
+            'icon'        => 'tags',
+            'model'       => ProductCategoryModel::class,
+            'order'       => 'sort_order',
+            'columns'     => ['sort_order' => '#', 'code' => 'Code', 'name' => 'Name'],
+            'fields'      => [
+                'code'       => ['label' => 'Code', 'type' => 'text', 'help' => 'e.g. STATIONERY. Cannot be changed later.'],
+                'name'       => ['label' => 'Name', 'type' => 'text'],
+                'sort_order' => ['label' => 'Sort order', 'type' => 'number', 'step' => '1'],
+            ],
+        ],
+        'contract-scopes' => [
+            'title'       => 'Contract Scopes',
+            'description' => 'What a contract covers (building construction, electrical, mechanical, furniture, ...).',
+            'icon'        => 'file-earmark-ruled',
+            'model'       => \App\Models\ContractScopeModel::class,
+            'order'       => 'sort_order',
+            'columns'     => ['sort_order' => '#', 'code' => 'Code', 'name' => 'Name'],
+            'fields'      => [
+                'code'       => ['label' => 'Code', 'type' => 'text', 'help' => 'e.g. FURNITURE. Cannot be changed later.'],
+                'name'       => ['label' => 'Name', 'type' => 'text'],
+                'sort_order' => ['label' => 'Sort order', 'type' => 'number', 'step' => '1'],
             ],
         ],
         'school-levels' => [

@@ -22,6 +22,7 @@
         </div>
         <div id="search-results" class="app-search-results card shadow" role="listbox" aria-label="<?= esc(lang('Nav.searchResults'), 'attr') ?>"></div>
     </form>
+    <?= view('components/notification_bell') ?>
     <div class="me-2"><?= view('components/language_toggle') ?></div>
     <?= $this->include('layouts/common/user_menu') ?>
 </header>

@@ -28,7 +28,7 @@ $current  = form_value('shipment_id', $note);
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'deliveries', 
     'title'      => $title,
     'subtitle'   => lang('Payments.invoiceCustomer', [$number, up($invoice['customer_name'])]),
     'breadcrumb' => $isEdit
@@ -67,6 +67,7 @@ $current  = form_value('shipment_id', $note);
                 <label for="shipping_address" class="form-label"><?= lang('Deliveries.shippingAddress') ?> <span class="text-danger">*</span></label>
                 <textarea class="form-control text-uppercase<?= invalid('shipping_address') ?>" id="shipping_address" name="shipping_address" rows="2" maxlength="1000" required><?= esc(form_value('shipping_address', $note)) ?></textarea>
                 <?= field_error('shipping_address') ?>
+                <?= view('components/address_picker', ['target' => 'shipping_address', 'options' => $addressOptions ?? []]) ?>
             </div>
             <div class="col-12 col-md-4" data-courier>
                 <label for="tracking_number" class="form-label"><?= lang('Deliveries.trackingNumber') ?></label>
@@ -91,7 +92,7 @@ $current  = form_value('shipment_id', $note);
             </div>
         <?php endif ?>
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
+            <table class="table align-middle mb-0 table-lines">
                 <thead class="table-light small">
                     <tr>
                         <th class="ps-3"><?= lang('App.description') ?></th>
@@ -108,7 +109,7 @@ $current  = form_value('shipment_id', $note);
                     <?php foreach ($lines as $line) : ?>
                         <?php if ($isEdit) : ?>
                             <tr>
-                                <td class="ps-3"><?= esc(up($line['item_title'])) ?><div class="small text-body-secondary"><?= esc($line['pl_sku'] ?? '') ?></div></td>
+                                <td class="ps-3 line-title"><?= esc(up($line['item_title'])) ?><div class="small text-body-secondary"><?= esc($line['pl_sku'] ?? '') ?></div></td>
                                 <td class="text-end small"><?= esc(format_qty($line['invoiced_quantity'])) ?> <?= esc($line['unit_code']) ?></td>
                                 <td class="text-end pe-3"><?= esc(format_qty($line['quantity'])) ?> <?= esc($line['unit_code']) ?></td>
                             </tr>

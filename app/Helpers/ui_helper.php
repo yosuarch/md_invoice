@@ -189,7 +189,7 @@ if (! function_exists('proposal_status_badge')) {
             default         => 'bg-danger',
         };
 
-        return '<span class="badge ' . $class . '">' . esc(\App\Services\ProposalWorkflow::label($code)) . '</span>';
+        return '<span class="badge ' . $class . '" ' . status_tip('proposal', $code) . '>' . esc(\App\Services\ProposalWorkflow::label($code)) . '</span>';
     }
 }
 
@@ -213,7 +213,29 @@ if (! function_exists('invoice_status_badge')) {
             default          => 'bg-dark',
         };
 
-        return '<span class="badge ' . $class . '">' . esc(\App\Services\InvoiceWorkflow::label($code)) . '</span>';
+        return '<span class="badge ' . $class . '" ' . status_tip('invoice', $code) . '>' . esc(\App\Services\InvoiceWorkflow::label($code)) . '</span>';
+    }
+}
+
+if (! function_exists('po_status_badge')) {
+    /**
+     * Purchase order status badge.
+     *
+     * @param string|null $code DRAFT | SENT | PARTIALLY_RECEIVED | RECEIVED | CANCELLED.
+     *
+     * @return string HTML.
+     */
+    function po_status_badge(?string $code): string
+    {
+        $class = match ($code) {
+            'DRAFT'              => 'bg-secondary',
+            'SENT'               => 'bg-primary',
+            'PARTIALLY_RECEIVED' => 'bg-info text-dark',
+            'RECEIVED'           => 'bg-success',
+            default              => 'bg-dark',
+        };
+
+        return '<span class="badge ' . $class . '" ' . status_tip('po', $code) . '>' . esc(code_label('poStatus', $code)) . '</span>';
     }
 }
 
@@ -356,5 +378,62 @@ if (! function_exists('localize_lookup')) {
         }
 
         return $def;
+    }
+}
+
+if (! function_exists('contract_status_badge')) {
+    /**
+     * Contract status badge (display status: DRAFT, ACTIVE, EXPIRED, COMPLETED, TERMINATED).
+     *
+     * @param string|null $code Status.
+     *
+     * @return string HTML
+     */
+    function contract_status_badge(?string $code): string
+    {
+        $class = match ($code) {
+            'DRAFT'      => 'bg-secondary',
+            'APPROVED'   => 'bg-info text-dark',
+            'ACTIVE'     => 'bg-success',
+            'EXPIRED'    => 'bg-warning text-dark',
+            'COMPLETED'  => 'bg-primary',
+            default      => 'bg-dark',
+        };
+
+        return '<span class="badge ' . $class . '" ' . status_tip('contract', $code) . '>' . esc(code_label('contractStatus', $code)) . '</span>';
+    }
+}
+
+if (! function_exists('tip')) {
+    /**
+     * Hover / focus explanation for an important element: data-tip attribute with the text of Tips.<key> (screen
+     * language). app.js turns [data-tip] into Bootstrap tooltips after every htmx load (works next to
+     * data-bs-toggle="modal"). Put it on a button, link or an element with tabindex="0" (keyboard users).
+     *
+     * @param string       $key  Key in app/Language/{id,en}/Tips.php.
+     * @param list<string> $args Placeholders.
+     *
+     * @return string Attribute (already escaped).
+     */
+    function tip(string $key, array $args = []): string
+    {
+        return 'data-tip="' . esc(lang('Tips.' . $key, $args), 'attr') . '"';
+    }
+}
+
+if (! function_exists('status_tip')) {
+    /**
+     * Tooltip attribute explaining a status badge (Tips.status_<group>_<CODE>), or '' when there is none.
+     *
+     * @param string      $group proposal | invoice | po | contract | delivery.
+     * @param string|null $code  Status code.
+     *
+     * @return string
+     */
+    function status_tip(string $group, ?string $code): string
+    {
+        $key = 'status_' . $group . '_' . (string) $code;
+
+        return lang('Tips.' . $key) !== 'Tips.' . $key ? tip($key) : '';
     }
 }

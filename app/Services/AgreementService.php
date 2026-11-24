@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\AgreementAddendumModel;
 use App\Models\AgreementModel;
 use App\Models\CompanyProfileModel;
 use App\Models\CustomerContactModel;
@@ -24,7 +25,7 @@ final class AgreementService
      */
     public const FIELDS = [
         'agreement_date', 'completion_date', 'client_signatory_name', 'client_signatory_position', 'client_signatory_nip',
-        'store_signatory_name', 'store_signatory_position', 'terms',
+        'store_signatory_name', 'store_signatory_position', 'terms', 'customer_reference', 'customer_reference_date',
     ];
 
     /**
@@ -126,6 +127,7 @@ final class AgreementService
             $id = $this->agreements->insert($clean + [
                 'agreement_number' => (new DocumentSequence())->next('SPK'),
                 'proposal_id'      => $proposalId,
+                'revision_no'      => (int) ($db->table('client_proposal_list')->select('revision_no')->where('id', $proposalId)->get()->getRowArray()['revision_no'] ?? 0) ?: null,
                 'created_by'       => $userId,
             ]);
 
@@ -135,5 +137,106 @@ final class AgreementService
 
             return (int) $id;
         });
+    }
+
+    /**
+     * After a changed proposal is approved again: record an Adendum SPK when the proposal has an SPK and the
+     * approved content differs from the version the SPK (or the last addendum) was made on.
+     * Call inside the status-change transaction (proposal row locked).
+     *
+     * @param int         $proposalId Proposal id.
+     * @param string|null $reason     Why it changed (the addendum request).
+     * @param int         $userId     Approving user.
+     *
+     * @return int|null New addendum id, or null when nothing changed or there is no SPK.
+     */
+    public function recordAddendum(int $proposalId, ?string $reason, int $userId): ?int
+    {
+        $agreement = $this->agreements->forProposal($proposalId);
+
+        if ($agreement === null) {
+            return null;
+        }
+
+        $db       = db_connect();
+        $proposal = $db->table('client_proposal_list')->where('id', $proposalId)->get()->getRowArray();
+        $model    = new AgreementAddendumModel();
+        $addenda  = $model->forAgreement((int) $agreement['id']);
+        $last     = $addenda === [] ? null : $addenda[count($addenda) - 1];
+        $base     = $last !== null ? (int) $last['to_revision'] : (int) ($agreement['revision_no'] ?? 0);
+        $current  = (int) $proposal['revision_no'];
+
+        if ($current <= $base) {
+            return null;
+        }
+
+        $revisions = $db->table('proposal_revision')->where('proposal_id', $proposalId)->whereIn('revision_no', [$base, $current])->get()->getResultArray();
+        $byNo      = array_column($revisions, null, 'revision_no');
+        $old       = $byNo[$base] ?? null;
+        $new       = $byNo[$current] ?? null;
+
+        if ($old !== null && $new !== null
+            && ProposalRevisions::sameContent(json_decode((string) $old['items'], true) ?: [], json_decode((string) $new['items'], true) ?: [])) {
+            return null;
+        }
+
+        $no     = count($addenda) + 1;
+        $reason = $reason !== null ? (string) preg_replace('/^Adendum SPK:\s*/', '', trim($reason)) : null;
+        $id = $model->insert([
+            'agreement_id'              => (int) $agreement['id'],
+            'addendum_no'               => $no,
+            'addendum_number'           => $agreement['agreement_number'] . '/ADD-' . $no,
+            'addendum_date'             => date('Y-m-d'),
+            'reason'                    => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+            'from_revision'             => $base > 0 ? $base : null,
+            'to_revision'               => $current,
+            'old_grand_total'           => (string) ($old['grand_total'] ?? '0'),
+            'new_grand_total'           => (string) $proposal['grand_total'],
+            'budget_reference'          => $proposal['budget_reference'] ?? null,
+            'client_signatory_name'     => $agreement['client_signatory_name'],
+            'client_signatory_position' => $agreement['client_signatory_position'],
+            'client_signatory_nip'      => $agreement['client_signatory_nip'],
+            'store_signatory_name'      => $agreement['store_signatory_name'],
+            'store_signatory_position'  => $agreement['store_signatory_position'],
+            'created_by'                => $userId,
+        ]);
+
+        if ($id === false) {
+            throw new ValidationFailed($model->errors());
+        }
+
+        return (int) $id;
+    }
+
+    /**
+     * Item lines and totals of a proposal revision, shaped like proposal lines for the PDF partials.
+     *
+     * @param int $proposalId Proposal id.
+     * @param int $revisionNo Revision number.
+     *
+     * @return array{items: list<array<string, mixed>>, subtotal: string, discount_total: string, tax_total: string, grand_total: string}|null
+     */
+    public static function revisionContent(int $proposalId, int $revisionNo): ?array
+    {
+        $rev = db_connect()->table('proposal_revision')->where(['proposal_id' => $proposalId, 'revision_no' => $revisionNo])->get()->getRowArray();
+
+        if ($rev === null) {
+            return null;
+        }
+
+        $items = array_map(static fn (array $l): array => [
+            'id'               => $l['line_id'],
+            'item_title'       => $l['title'],
+            'item_description' => $l['description'] ?? '',
+            'unit_code'        => $l['unit'],
+            'item_type'        => $l['type'],
+            'cpi_quantity'     => $l['quantity'],
+            'unit_price'       => $l['unit_price'],
+            'discount_amount'  => $l['discount'],
+            'tax_rate'         => $l['tax_rate'],
+            'line_total'       => $l['line_total'],
+        ], json_decode((string) $rev['items'], true) ?: []);
+
+        return ['items' => $items, 'subtotal' => (string) $rev['subtotal'], 'discount_total' => (string) $rev['discount_total'], 'tax_total' => (string) $rev['tax_total'], 'grand_total' => (string) $rev['grand_total']];
     }
 }

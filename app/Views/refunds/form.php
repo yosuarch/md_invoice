@@ -26,7 +26,7 @@ $toReclaim = InvoiceModel::taxToReclaim($invoice);
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'payments', 
     'title'      => lang('Payments.recordRefund'),
     'subtitle'   => lang('Payments.invoiceCustomer', [$number, up($invoice['customer_name'])]),
     'breadcrumb' => [[lang('Invoices.invoices'), site_url('invoices')], [$number, site_url("invoices/{$iid}")], [lang('Payments.refund'), '']],

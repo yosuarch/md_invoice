@@ -21,7 +21,7 @@ $selected = array_map('intval', (array) (old('sales_reps') ?? $assignedReps));
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'      => $title,
     'subtitle'   => $isEdit ? up($customer['cl_organization_name']) : lang('Customers.uuidInfo'),
     'breadcrumb' => array_merge(

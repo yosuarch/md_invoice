@@ -25,12 +25,16 @@ $expired = $proposal['valid_until'] !== null && $proposal['valid_until'] < date(
 $buttons = '';
 
 foreach ($actions as $to => $a) {
-    $buttons .= '<button type="button" class="btn ' . esc($a['class'], 'attr') . '" data-bs-toggle="modal" data-bs-target="#status-' . esc($to, 'attr') . '">'
+    $buttons .= '<button type="button" class="btn ' . esc($a['class'], 'attr') . '" data-bs-toggle="modal" data-bs-target="#status-' . esc($to, 'attr') . '" ' . status_tip('proposalAction', $to) . '>'
         . '<i class="bi bi-' . esc($a['icon'], 'attr') . ' me-1"></i>' . esc($a['label']) . '</button>';
 }
 
 if ($canEdit) {
     $buttons .= '<a href="' . site_url("proposals/{$pid}/edit") . '" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>' . esc(lang('App.edit')) . '</a>';
+}
+
+if ($proposal['status_code'] === ProposalWorkflow::STORE_APPROVE && user_can('proposals.manage') && $agreement !== null && $invoices === []) {
+    $buttons .= '<button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#addendum-modal" ' . tip('spkAddendum') . '><i class="bi bi-file-earmark-diff me-1"></i>' . esc(lang('Proposals.addendumRequest')) . '</button>';
 }
 
 if ($proposal['status_code'] === ProposalWorkflow::STORE_APPROVE && user_can('proposals.manage')) {
@@ -42,6 +46,10 @@ $printItems = [['label' => 'Surat Penawaran Harga', 'url' => print_url("proposal
 
 if ($agreement !== null) {
     $printItems[] = ['label' => 'Surat Perintah Kerja ' . $agreement['agreement_number'], 'url' => print_url("proposals/{$pid}/agreement/pdf"), 'icon' => 'file-earmark-check'];
+
+    foreach ($addenda as $add) {
+        $printItems[] = ['label' => 'Adendum SPK ' . $add['addendum_number'], 'url' => print_url("proposals/{$pid}/addendum/{$add['addendum_no']}/pdf"), 'icon' => 'file-earmark-diff'];
+    }
 }
 
 $buttons .= view('components/print_menu', ['items' => $printItems]);
@@ -68,7 +76,7 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
     'title'      => lang('Proposals.proposalNo', [$proposal['cpl_id']]) . ((int) $proposal['revision_no'] > 1 ? ' · ' . lang('Proposals.revShort', [(int) $proposal['revision_no']]) : ''),
     'subtitle'   => up($proposal['cpl_proposal_title']),
     'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [$proposal['cpl_id'], '']],
-    'actions'    => $buttons,
+    'actions'    => $buttons . ' ' . view('components/deletion_request', ['type' => 'proposal', 'record' => $proposal]),
 ]) ?>
 
 <?php if ($expired) : ?>
@@ -100,6 +108,12 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
 
 <?= view('components/order_flow', ['flow' => $flow, 'current' => site_url("proposals/{$pid}")]) ?>
 
+<?php if ($proposal['status_code'] === ProposalWorkflow::STORE_APPROVE && user_can('proposals.manage') && $agreement !== null && $invoices === []) : ?>
+    <?= view('components/reason_modal', ['id' => 'addendum-modal', 'action' => site_url("proposals/{$pid}/addendum"), 'title' => lang('Proposals.addendumRequest'), 'help' => lang('Proposals.addendumHelp'), 'button' => lang('Proposals.addendumStart'), 'field' => 'note']) ?>
+<?php endif ?>
+
+<?= view('proposals/_price_approval', ['proposal' => $proposal, 'items' => $items, 'priceLog' => $priceLog, 'canDecide' => $canDecidePrices, 'pid' => $pid]) ?>
+
 <div class="row g-3">
     <div class="col-12 col-xl-4">
         <div class="card shadow-sm mb-3">
@@ -119,6 +133,21 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
                     <dd class="col-7"><?= esc($proposal['rep_name'] ? up($proposal['rep_name']) : '-') ?></dd>
                     <dt class="col-5 text-body-secondary fw-normal"><?= lang('Proposals.fundingSource') ?></dt>
                     <dd class="col-7"><?= esc($proposal['funding_source_name'] ?? lang('Proposals.notKnownYetText')) ?></dd>
+                    <?php if (($contract ?? null) !== null) : ?>
+                        <dt class="col-5 text-body-secondary fw-normal"><?= lang('Contracts.contract') ?></dt>
+                        <dd class="col-7"><a href="<?= site_url('contracts/' . $contract['id']) ?>" class="font-monospace"><?= esc(\App\Models\ContractModel::displayNumber($contract)) ?></a>
+                            <?= contract_status_badge(\App\Models\ContractModel::displayStatus($contract)) ?>
+                            <?php if ($contractUsage['ceiling'] !== null) : ?><div class="text-body-secondary"><?= esc(lang('Contracts.remainingShort', [format_idr($contractUsage['remaining'], 0), format_idr($contractUsage['ceiling'], 0)])) ?></div><?php endif ?></dd>
+                    <?php elseif ($proposal['status_code'] === 'STORE_APPROVE' && user_can('contracts.manage')) : ?>
+                        <dt class="col-5 text-body-secondary fw-normal"><?= lang('Contracts.contract') ?></dt>
+                        <dd class="col-7"><form method="post" action="<?= site_url('contracts/from-proposal/' . $proposal['id']) ?>" data-confirm="<?= esc(lang('Contracts.fromProposalConfirm'), 'attr') ?>">
+                            <?= csrf_field() ?><input type="hidden" name="with_prices" value="1">
+                            <button type="submit" class="btn btn-sm btn-outline-primary" <?= tip('contractFromOrder') ?>><i class="bi bi-file-earmark-ruled me-1"></i><?= lang('Contracts.createFromProposal') ?></button></form></dd>
+                    <?php endif ?>
+                    <?php if (! empty($proposal['budget_reference'])) : ?>
+                        <dt class="col-5 text-body-secondary fw-normal"><?= lang('Proposals.budgetReference') ?></dt>
+                        <dd class="col-7"><?= esc($proposal['budget_reference']) ?></dd>
+                    <?php endif ?>
                     <dt class="col-5 text-body-secondary fw-normal"><?= lang('App.date') ?></dt>
                     <dd class="col-7"><?= esc(format_date($proposal['created_at'])) ?></dd>
                     <dt class="col-5 text-body-secondary fw-normal"><?= lang('Proposals.validUntil') ?></dt>
@@ -153,7 +182,7 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-white fw-semibold"><?= lang('Proposals.items') ?></div>
             <div class="table-responsive">
-                <table class="table table-striped align-middle mb-0">
+                <table class="table table-striped align-middle mb-0 table-lines">
                     <thead class="table-light small">
                         <tr>
                             <th class="ps-3">#</th>
@@ -168,14 +197,17 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
                     <tbody>
                         <?php foreach ($items as $i => $item) : ?>
                             <tr>
-                                <td class="ps-3 text-body-secondary small"><?= $i + 1 ?></td>
-                                <td>
+                                <td class="ps-3 text-body-secondary small line-no"><?= $i + 1 ?></td>
+                                <td class="line-title">
                                     <?= esc(up($item['item_title'])) ?>
                                     <?php if (! empty($item['item_description'])) : ?><div class="small"><?= nl2br(esc($item['item_description'])) ?></div><?php endif ?>
                                     <div class="small text-body-secondary"><?= esc(implode(' · ', array_filter([$item['pl_sku'] ?? null, item_type_label($item['item_type'])]))) ?></div>
                                 </td>
                                 <td class="text-end text-nowrap"><?= esc(format_qty($item['cpi_quantity'])) ?> <span class="small text-body-secondary"><?= esc($item['unit_code']) ?></span></td>
-                                <td class="text-end text-nowrap"><?= esc(format_price($item['unit_price'])) ?></td>
+                                <td class="text-end text-nowrap">
+                                    <?= esc(format_price($item['unit_price'])) ?>
+                                    <?php if (! empty($item['min_price_at_entry'])) : ?><div><span class="badge bg-warning-subtle text-warning-emphasis border" title="<?= esc(lang('Proposals.priceMinimum') . ' ' . format_idr($item['min_price_at_entry']), 'attr') ?>"><i class="bi bi-shield-exclamation"></i> <?= lang('Proposals.priceMinimum') ?></span></div><?php endif ?>
+                                </td>
                                 <td class="text-end text-nowrap"><?= (float) $item['discount_amount'] > 0 ? esc(format_idr($item['discount_amount'])) : '<span class="text-body-secondary">-</span>' ?></td>
                                 <td class="text-end text-nowrap small"><?= esc(rtrim(rtrim((string) $item['tax_rate'], '0'), '.')) ?>%</td>
                                 <td class="text-end text-nowrap pe-3"><?= esc(format_idr($item['line_total'])) ?></td>
@@ -198,6 +230,7 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
         </div>
 
         <?= view('proposals/_negotiation', ['negotiation' => $negotiation, 'pid' => $pid]) ?>
+        <?= view('proposals/_purchasing', ['proposal' => $proposal, 'orders' => $purchaseOrders, 'margin' => $margin]) ?>
 
         <?php if (! empty($activityPanel)) : ?><?= view('components/activity_panel', ['panel' => $activityPanel], ['saveData' => false]) ?><?php endif ?>
 

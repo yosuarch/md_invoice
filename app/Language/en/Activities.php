@@ -67,4 +67,5 @@ return [
     'noPerson' => '- No specific person -',
     'noDoc' => '- None -',
     'planned' => 'planned',
+    'type_TASK' => 'Task',
 ];

@@ -114,6 +114,10 @@ final class DeliveryService
                 throw new RuntimeException(lang('Messages.deliveryOnlyIssued', [InvoiceWorkflow::label($invoice['status_code'])]));
             }
 
+            if (! empty($invoice['contract_stage_id'])) {
+                throw new RuntimeException(lang('Contracts.stageNoDelivery'));
+            }
+
             $errors = $this->headerErrors($header);
             $rows   = [];
 

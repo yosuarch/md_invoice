@@ -23,12 +23,13 @@ class InvoiceModel extends BaseModel
     protected $table         = 'invoice';
     protected array $lowercase = ['billing_address']; // stored lower case, shown with up()
     protected $allowedFields = [
-        'invoice_number', 'customer_id', 'proposal_id', 'billing_address', 'customer_tax_id', 'issue_date', 'due_date',
+        'invoice_number', 'customer_id', 'proposal_id', 'contract_stage_id', 'billing_address', 'customer_tax_id', 'issue_date', 'due_date',
         'payment_term_id', 'payment_method_id', 'shipment_id', 'bank_account_id', 'status_id', 'funding_source_id', 'sales_rep_id',
         'subtotal', 'discount_total', 'tax_total', 'shipping_cost', 'grand_total', 'withholding_total', 'amount_paid',
         'withheld_total', 'credit_total', 'refunded_total', 'notes', 'issued_at', 'void_reason', 'voided_at', 'voided_by', 'created_by',
     ];
     protected array $nullable = [
+        'contract_stage_id',
         'proposal_id', 'customer_tax_id', 'payment_method_id', 'shipment_id', 'bank_account_id', 'funding_source_id',
         'sales_rep_id', 'notes', 'void_reason',
     ];
@@ -147,7 +148,7 @@ class InvoiceModel extends BaseModel
             'invoice.*, customer_list.cl_organization_name AS customer_name, customer_list.npsn, customer_list.school_status,'
             . ' invoice_status.code AS status_code, payment_terms.code AS payment_term_code, payment_terms.due_days,'
             . ' sales_representative.rep_name, funding_source.name AS funding_source_name, funding_source.is_bos,'
-            . ' client_proposal_list.cpl_id AS proposal_number',
+            . ' client_proposal_list.cpl_id AS proposal_number, client_proposal_list.budget_reference',
         )
             ->join('customer_list', 'customer_list.id = invoice.customer_id')
             ->join('invoice_status', 'invoice_status.id = invoice.status_id')
@@ -187,8 +188,9 @@ class InvoiceModel extends BaseModel
         if ($status === 'unpaid') {
             $this->whereIn('invoice_status.code', InvoiceWorkflow::PAYABLE);
         } elseif ($status === 'to_ship') {
-            // Issued invoices with goods not yet on a (non-cancelled) delivery note.
-            $this->whereIn('invoice_status.code', \App\Services\DeliveryService::DELIVERABLE)
+            // Issued invoices with goods not yet on a (non-cancelled) delivery note (project stage invoices are
+            // handed over with the stage BAST, not with delivery notes).
+            $this->whereIn('invoice_status.code', \App\Services\DeliveryService::DELIVERABLE)->where('invoice.contract_stage_id', null)
                 ->where(
                     "EXISTS (SELECT 1 FROM invoice_item ii WHERE ii.invoice_id = invoice.id AND ii.deleted_at IS NULL AND ii.item_type = 'GOODS'"
                     . ' AND ii.quantity > COALESCE((SELECT SUM(dni.quantity) FROM delivery_note_item dni'

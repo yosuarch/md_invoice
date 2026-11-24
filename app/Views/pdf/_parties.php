@@ -20,7 +20,8 @@ $school  = implode(' · ', array_filter([
         <td style="width: 49%" class="party party-from">
             <div class="party-title">Dari</div>
             <div class="party-name"><?= esc($company['company_name']) ?></div>
-            <?php if (! empty($company['address'])) : ?><div><?= nl2br(esc($company['address'])) ?></div><?php endif ?>
+            <?php $companyAddress = \App\Models\CompanyProfileModel::fullAddress($company) ?>
+            <?php if ($companyAddress !== '') : ?><div><?= nl2br(esc($companyAddress)) ?></div><?php endif ?>
             <div class="small" style="margin-top: 3pt">
                 <?= esc(implode(' · ', array_filter([
                     ! empty($company['tax_id']) ? 'NPWP ' . $company['tax_id'] : null,

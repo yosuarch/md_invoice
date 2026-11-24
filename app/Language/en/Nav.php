@@ -26,4 +26,11 @@ return [
     'auditLog'       => 'Audit Log',
     'activities' => 'Activities',
     'contacts' => 'Contacts',
+    'purchasing' => 'Purchasing',
+    'purchaseOrders' => 'Purchase orders',
+    'vendors' => 'Vendors',
+    'deletions' => 'Deletions',
+    'tasks' => 'Tasks',
+    'help' => 'Help',
+    'contracts' => 'Contracts',
 ];

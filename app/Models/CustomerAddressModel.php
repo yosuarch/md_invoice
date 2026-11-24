@@ -67,4 +67,24 @@ class CustomerAddressModel extends BaseModel
             $cityLine !== '' ? $cityLine : null,
         ]));
     }
+
+    /**
+     * Saved addresses of a school for the address pickers: "Billing (default): …" => formatted address.
+     *
+     * @param int $customerId Customer id.
+     *
+     * @return array<string, string>
+     */
+    public function pickerOptions(int $customerId): array
+    {
+        $out = [];
+
+        foreach ($this->forCustomer($customerId) as $a) {
+            $text  = self::format($a);
+            $label = code_label('addressType', $a['address_type']) . ($a['is_default'] ? ' · ' . lang('Customers.default') : '') . ': ' . up($text);
+            $out[$label] = $text;
+        }
+
+        return $out;
+    }
 }

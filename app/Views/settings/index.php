@@ -4,7 +4,7 @@
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', ['title' => lang('Settings.settings'), 'subtitle' => lang('Settings.subtitle')]) ?>
+<?= view('components/page_header', ['help' => 'settings', 'title' => lang('Settings.settings'), 'subtitle' => lang('Settings.subtitle')]) ?>
 
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-6">

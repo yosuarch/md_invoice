@@ -25,7 +25,22 @@
         JSON.parse(document.getElementById('item-data').textContent || '[]'),
     );
 
-    App.productPicker(document.getElementById('product_search'), form.dataset.productsUrl, items);
+    // Contract of the order: fixed when opened from a contract (hidden input), else a select filled per customer
+    // (the customer's single active contract is pre-selected); agreed prices come with the product search.
+    const contractSelect = document.getElementById('contract_select');
+    const contractInput = form.querySelector('[name="contract_id"]');
+    App.productPicker(document.getElementById('product_search'), () => {
+        const id = contractInput ? contractInput.value : '';
+        return form.dataset.productsUrl + (id && !form.dataset.productsUrl.includes('contract=') ? `?contract=${id}` : '');
+    }, items);
+
+    function fillContracts(contracts, autoId) {
+        if (!contractSelect) {
+            return;
+        }
+        fillSelect(contractSelect, contracts.map((c) => ({ value: String(c.id), text: c.label })), autoId ? String(autoId) : '');
+        contractSelect.closest('[data-contract-box]').hidden = contracts.length === 0;
+    }
 
     // ---- Customer picker ----
 
@@ -65,6 +80,7 @@
                 repSelect.value = String(customer.default_rep_id);
             }
 
+            fillContracts(customer.contracts ?? [], customer.auto_contract_id);
             customerInfo.textContent = statusLabels[customer.school_status] ?? '';
         } catch (error) {
             customerInfo.textContent = App.t('contactsFailed');
@@ -88,6 +104,7 @@
         if (customerId.value !== '') {
             customerId.value = '';
             fillSelect(contactSelect, [], '');
+            fillContracts([], null);
             customerInfo.textContent = App.t('pickCustomer');
         }
     });

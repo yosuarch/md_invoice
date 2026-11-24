@@ -25,7 +25,7 @@ $maxBytes = AttachmentService::maxBytes();
         <span><i class="bi bi-folder2-open me-1"></i><?= lang('Orders.filesTitle') ?></span>
         <span class="d-flex align-items-center gap-2">
             <?php if (! empty($bundleUrl)) : ?>
-                <a href="<?= esc($bundleUrl, 'attr') ?>" class="btn btn-outline-primary btn-sm"><i class="bi bi-files me-1"></i><?= lang('Bundle.button') ?></a>
+                <a href="<?= esc($bundleUrl, 'attr') ?>" class="btn btn-outline-primary btn-sm" <?= tip('combinedReport') ?>><i class="bi bi-files me-1"></i><?= lang('Bundle.button') ?></a>
             <?php endif ?>
             <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><?= $count ?></span>
         </span>

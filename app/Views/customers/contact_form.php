@@ -20,7 +20,7 @@ $existing = (int) old('contact_id', null, false);
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'customers', 
     'title'      => $title,
     'subtitle'   => up($customer['cl_organization_name']),
     'breadcrumb' => [[lang('Customers.customers'), site_url('customers')], [up($customer['cl_organization_name']), site_url("customers/{$cid}")], [$title, '']],

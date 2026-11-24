@@ -36,12 +36,14 @@ final class DocumentLines
      * @param array<int, array<string, mixed>> $existing Current lines of the document by id.
      * @param string                           $date     Date for the product tax rate (Y-m-d).
      * @param bool|null                        $allowBelowMin Allow prices below the minimum price (null = the user's prices.override permission).
+     * @param bool                             $flagBelowMin  Proposals: store a changed line below the minimum with min_price_at_entry
+     *                                                        (needs management approval before sending) instead of rejecting it.
      *
      * @return list<array{id: int|null, product_id: int, variant_id: int|null, unit_code: string, item_type: string, tax_rate: string, item_title: string, item_description: string|null, quantity: string, unit_price: string, discount_amount: string}>
      *
      * @throws ValidationFailed Errors keyed "items.N" ("Line N: ...").
      */
-    public static function prepare(array $posted, array $existing, string $date, ?bool $allowBelowMin = null): array
+    public static function prepare(array $posted, array $existing, string $date, ?bool $allowBelowMin = null, bool $flagBelowMin = false): array
     {
         $rows = [];
 
@@ -201,16 +203,27 @@ final class DocumentLines
 
             // Minimum price (excl. tax, per unit after discount): only users with prices.override may go below,
             // and only changed or new lines are checked (an approved low price stays when other lines change).
-            $changed = $base === null || bccomp($price, (string) $base['unit_price'], 6) !== 0 || bccomp($discount, (string) $base['discount_amount'], 2) !== 0;
+            // On proposals ($flagBelowMin) the line is kept and flagged for management approval instead.
+            $changed  = $base === null || bccomp($price, (string) $base['unit_price'], 6) !== 0 || bccomp($discount, (string) $base['discount_amount'], 2) !== 0;
+            $belowMin = null;
 
-            if ($changed && ! $allowBelowMin && $line['min_price'] !== null && bccomp($line['min_price'], '0', 2) > 0) {
+            if ($changed && $line['min_price'] !== null && bccomp($line['min_price'], '0', 2) > 0) {
                 $net = bcdiv(bcsub(bcmul($quantity, $price, 5), $discount, 5), $quantity, 5);
 
                 if (bccomp($net, (string) $line['min_price'], 2) < 0) {
-                    $errors["items.{$n}"] = lang('Messages.line', [$n, lang('Messages.lineBelowMin', [format_idr($line['min_price'])])]);
-
-                    continue;
+                    $belowMin = (string) $line['min_price'];
                 }
+            }
+
+            if ($belowMin !== null && ! $allowBelowMin && ! $flagBelowMin) {
+                $errors["items.{$n}"] = lang('Messages.line', [$n, lang('Messages.lineBelowMin', [format_idr($belowMin)])]);
+
+                continue;
+            }
+
+            if ($flagBelowMin) {
+                $line['min_price_at_entry'] = $changed ? $belowMin : ($base['min_price_at_entry'] ?? null);
+                $line['below_min_changed']  = $belowMin !== null;
             }
 
             unset($line['title'], $line['min_price']);
@@ -268,6 +281,13 @@ final class DocumentLines
                 'tax_amount'      => $totals['lines'][$i]['tax_amount'],
                 'line_total'      => $totals['lines'][$i]['line_total'],
             ];
+
+            // Optional columns (only on the tables that have them, see prepare()).
+            foreach (['min_price_at_entry'] as $optional) {
+                if (array_key_exists($optional, $line) && $model->allows($optional)) {
+                    $data[$optional] = $line[$optional];
+                }
+            }
 
             if ($line['id'] !== null) {
                 $kept[] = $line['id'];

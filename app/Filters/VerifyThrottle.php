@@ -48,7 +48,7 @@ class VerifyThrottle implements FilterInterface
      *
      * @return CacheInterface
      */
-    private static function cache(): CacheInterface
+    public static function cache(): CacheInterface
     {
         $cache = cache();
 

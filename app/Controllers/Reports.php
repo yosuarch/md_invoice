@@ -149,6 +149,41 @@ class Reports extends BaseController
     }
 
     /**
+     * Vendor scorecards for orders dated in a period (default: the last 180 days); internal (costs.view).
+     *
+     * @return ResponseInterface|string
+     */
+    public function vendors(): ResponseInterface|string
+    {
+        if (! user_can('reports.view') || ! user_can('costs.view')) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $from = $this->date('from', date('Y-m-d', strtotime('-180 days')));
+        $to   = $this->date('to', date('Y-m-d'));
+
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        $rows = (new \App\Services\VendorScore())->all($from, $to);
+
+        if ($this->request->getGet('export') === 'csv') {
+            $pct = static fn (?float $v): string => $v === null ? '' : str_replace('.', ',', (string) $v);
+
+            return $this->csv("vendors-{$from}-{$to}.csv",
+                [lang('Reports.csvVendor'), lang('Reports.csvOrders'), lang('Reports.csvAmount'), lang('Reports.csvCancelled'), lang('Reports.csvConfirmRate'),
+                    lang('Reports.csvOnTimeRate'), lang('Reports.csvAvgDelay'), lang('Reports.csvFillRate')],
+                array_map(static fn (array $r): array => [
+                    up($r['vd_name']), $r['orders'], self::num($r['amount']), $r['cancelled'], $pct($r['confirm_rate']),
+                    $pct($r['on_time_rate']), $pct($r['avg_delay_days']), $pct($r['fill_rate']),
+                ], $rows));
+        }
+
+        return view('reports/vendors', ['rows' => $rows, 'from' => $from, 'to' => $to]);
+    }
+
+    /**
      * @return ReportService
      */
     private function service(): ReportService

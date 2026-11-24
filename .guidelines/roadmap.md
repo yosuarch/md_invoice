@@ -77,6 +77,20 @@
 - [ ] Go live: install on the server following `DEPLOYMENT.md` (DBA: protection triggers; daily overdue and backup jobs; off-site copy of the backups).
 - [x] Combined order report: one PDF (cover + index + chosen documents and attachments) for finished orders; uploads limited to PDF and images (2026-11-23).
 - [x] Combined report: continuous page numbers, lead times on the cover, order history appendix, report generation audited; Reports → Lead time (averages, CSV); short verification code under every QR + public code page with rate limit (2026-11-23).
+- [x] Legal guardrails (`.guidelines/compliance.md`: ARKAS ceiling, no cashback / bonuses, SPK addendum, tax notes); product categories + new units; construction / stationery catalogue seeders; below-minimum drafts with management approval and in-app notifications; ARKAS / RAB budget price per line; SPK addendum; school order reference; vendors, product sources, purchase orders, goods receipt, order margin (2026-11-23).
+- [x] Store ↔ vendor relationship: vendor quotes with validity on product sources (+ quotation files on the vendor), PO prices saved as vendor costs, vendor confirmation with promised date, PO by WhatsApp, price history, vendor scorecard + Reports → Vendor performance (2026-11-24).
+- [x] ARKAS line price input removed (reference kept); management runs the whole pipeline + approvals; deletion with approval (app_admin asks, management approves, trash + restore) (2026-11-24).
+- [x] Fulfilment per order line in "Order from vendors": own stock | vendor source, delivery to store | direct to school (drafts grouped by vendor + delivery); dropship PO receipt recorded from the school's BAST (2026-11-24).
+- [x] Tasks: every user's own tasks (with or without school / proposal / invoice, priority), management assigns tasks to others with notifications, dashboard "My tasks" (2026-11-24).
+- [x] Contracts simplified (2026-11-24): one contract with a party (customer, vendor = supply agreement with POs, other), optional value / agreed prices / payment schedule, approve → signed scan activates, one addendum form; automations: contract from a proposal / PO, auto-link of new orders, `contracts:check` (expire, auto-complete, reminder tasks).
+- [x] In-app help by role (2026-11-24): Help menu with guides per permission (Indonesian / English), "?" side panel on every main page, tooltips on statuses and important buttons.
+- [x] Catalogue loaded on the server: 103 construction / stationery products (117 variants) inactive until their indicative prices are checked; no sample-price note on documents (2026-11-24).
+- [ ] Schedule the daily jobs on the server (cron: `invoices:mark-overdue`, `contracts:check`, `backup:create --prune`).
+- [ ] Stock ledger (quantities, average cost) only if stock becomes regular.
+- [x] Contract management (`PROJECT-MANAGEMENT.md`) phases A–C: framework / project contracts with budget ceiling, call-off orders with ceiling and agreed-price checks, addenda (ceiling, end date, prices), contract / addendum / stage BAST PDFs, activities & files; agreed prices (rate card); project payment stages (down payment with guarantee, progress after BAST, retention after maintenance) with stage invoices (2026-11-24).
+- [ ] Contract phase D: construction services (PPh final 4(2) withholding rules, licence fields NIB / SBU on the company profile, block installation work without a valid SBU). Waiting for the SBU and the tax adviser's rates.
+- [ ] Delivery / BAST against the SPK before the invoice (schools usually pay after the BAST); needs its own plan (delivery lines are tied to invoice lines today). No separate sales order: the approved proposal + SPK is the order.
+- [ ] Vendor bills and payments (accounts payable, 3-way match PO ↔ receipt ↔ bill, AP aging), PPh 23 on purchased services (ask the tax adviser first).
 - [ ] Internet exposure of the public pages only (`.plans/2026-11-23-internet-exposure.md`, after development).
 - [ ] Credit note PDF; proforma / sales order if needed.
 - [ ] Email documents to schools (needs email configuration).

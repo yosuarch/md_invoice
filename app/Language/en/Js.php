@@ -13,6 +13,7 @@ return [
     'confirm'          => 'Confirm',
     'close'            => 'Close',
     'requestFailed'    => 'The request failed (HTTP {0}). Please reload the page and try again.',
+    'helpFailed'       => 'The guide could not be loaded. Open it from the Help menu.',
     'noConnection'     => 'No connection to the server. Check the network and try again.',
     'listLoadFailed'   => 'Could not load the list. Please try again.',
     'formatCheckFailed'=> 'Could not check the format.',
@@ -34,5 +35,6 @@ return [
     'noTaxShort' => 'No tax (0%)',
     'exclShort' => 'excl. tax {0}',
     'inclShort' => 'incl. tax {0}',
-    'belowMin' => 'Below the minimum price {0}',
+    'belowMin' => 'Below the minimum price {0}: needs management approval',
+    'stagesTotal' => 'Total {0} %',
 ];

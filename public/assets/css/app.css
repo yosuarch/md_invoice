@@ -637,3 +637,75 @@ html.is-loading #list-results {
     .item-table tfoot td:first-child { text-align: left !important; }
     .item-table tbody[data-empty-row], .item-table tbody[data-empty-row] tr, .item-table tbody[data-empty-row] td { display: block; width: 100%; }
 }
+
+/* ---- In-app help (Help controller, "?" side panel, tip() tooltips) ---- */
+.help-content h2 { font-size: 1.05rem; margin: 1.25rem 0 .5rem; color: var(--brand-navy); scroll-margin-top: 4.5rem; }
+.help-content h2:first-child { margin-top: 0; }
+.help-content p, .help-content ul, .help-content ol { margin-bottom: .75rem; }
+.help-content li + li { margin-top: .25rem; }
+.btn-help { width: 1.75rem; height: 1.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: .9rem; }
+.help-card { transition: background-color .15s; }
+.help-card:hover, .help-card:focus { background-color: var(--brand-mint); }
+#help-panel { --bs-offcanvas-width: min(32rem, 100vw); }
+[data-tip] { cursor: help; }
+button[data-tip], a[data-tip], .btn[data-tip] { cursor: pointer; }
+
+/* ---- Phones: document lines on detail pages and line forms as cards (table.table-lines; labels copied by app.js) ----
+   td.line-no = "#" column (inline before the title), td.line-title = item title (card title, no label). */
+@media (max-width: 767.98px) {
+    .table-lines thead { display: none; }
+    .table-lines, .table-lines tbody, .table-lines tr, .table-lines td { display: block; width: 100%; }
+    .table-lines tbody tr { padding: .625rem 1rem; border-bottom: var(--bs-border-width) solid var(--bs-border-color); }
+    .table-lines tbody tr > td {
+        overflow: hidden;
+        padding: .125rem 0 !important;
+        border: 0;
+        text-align: right !important;
+        white-space: normal !important;
+        box-shadow: none !important;
+        background: transparent !important;
+    }
+    .table-lines tbody tr > td[data-label]::before {
+        content: attr(data-label);
+        float: left;
+        max-width: 50%;
+        margin-right: 1rem;
+        padding-top: .125rem;
+        font-size: .75rem;
+        color: var(--bs-secondary-color);
+        text-align: left;
+    }
+    .table-lines tbody tr > td[colspan] { text-align: center !important; }
+    .table-lines tbody tr > td.line-no { float: left; width: auto; margin-right: .5rem; overflow: visible; }
+    .table-lines tbody tr > td.line-no::before, .table-lines tbody tr > td.line-title::before { display: none; }
+    .table-lines tbody tr > td.line-title { text-align: left !important; padding-bottom: .375rem !important; font-weight: 500; }
+    /* Cells with inputs: label above, control full width. */
+    .table-lines tbody tr > td:has(input:not([type="hidden"]), select, textarea) { text-align: left !important; }
+    .table-lines tbody tr > td:has(input:not([type="hidden"]), select, textarea)::before { float: none; display: block; max-width: none; }
+    .table-lines tbody tr > td:empty { display: none; }
+    .table-lines tfoot { display: block; width: 100%; }
+    .table-lines tfoot tr { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .125rem 1rem; }
+    .table-lines tfoot td { display: block; border: 0; padding: .25rem 0 !important; width: auto; }
+    .table-lines tfoot td:first-child { text-align: left !important; }
+    .table-lines tfoot td:empty { display: none; }
+    .table-responsive:has(> .table-lines) { overflow-x: visible; }
+}
+
+/* Touch screens: small round buttons get a finger-sized target. */
+@media (pointer: coarse) {
+    .btn-help { width: 2.25rem; height: 2.25rem; }
+}
+
+/* Phones and tablets: the save bar of long document forms stays at the bottom of the screen. */
+@media (max-width: 991.98px) {
+    .form-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 1020;
+        padding: .625rem 0 calc(.625rem + env(safe-area-inset-bottom));
+        background: var(--brand-surface);
+        border-top: var(--bs-border-width) solid var(--bs-border-color);
+        box-shadow: 0 -.25rem .75rem rgba(25, 67, 80, .06);
+    }
+    .form-actions > .btn { flex: 1 1 auto; }
+}

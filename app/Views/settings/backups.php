@@ -17,7 +17,7 @@ $size    = static fn (int $bytes): string => $bytes >= 1048576 ? number_format($
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'system', 
     'title'      => lang('Backups.backups'),
     'subtitle'   => lang('Backups.subtitle'),
     'breadcrumb' => [[lang('Settings.settings'), site_url('settings')], [lang('Backups.backups'), '']],
@@ -52,7 +52,7 @@ $size    = static fn (int $bytes): string => $bytes >= 1048576 ? number_format($
         <div class="card-body text-body-secondary"><?= lang('Backups.none') ?></div>
     <?php else : ?>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 table-stack">
                 <thead>
                     <tr>
                         <th><?= lang('Backups.date') ?></th>

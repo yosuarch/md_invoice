@@ -20,7 +20,7 @@ foreach (config('AuthGroups')->groups as $gKey => $g) {
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'system', 
     'title'      => $title,
     'breadcrumb' => [[lang('Users.users'), site_url('users')], [$title, '']],
 ]) ?>

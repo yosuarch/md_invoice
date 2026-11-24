@@ -127,6 +127,36 @@ class Verify extends BaseController
                     'Jumlah' => format_idr(bcadd((string) $pay['amount'], (string) $pay['withheld'], 2)), 'Untuk invoice' => (string) $pay['invoice_number'],
                 ], $pay['reversed_at'] === null, $pay['reversed_at'] === null ? 'Sah' : 'Dibatalkan');
 
+            case 'KTR':
+                $c = (new \App\Models\ContractModel())->withDetails()->find($id);
+
+                if ($c === null) {
+                    return null;
+                }
+
+                $cStatus = \App\Models\ContractModel::displayStatus($c);
+
+                return $this->result($label, [
+                    'Nomor' => \App\Models\ContractModel::displayNumber($c), 'Pemesan' => up($c['customer_name']), 'Pekerjaan' => up($c['title']),
+                    'Nilai pagu' => format_idr($c['budget_ceiling']), 'Masa berlaku' => format_date_id($c['start_date']) . ' s.d. ' . format_date_id($c['end_date']),
+                ], in_array($cStatus, ['ACTIVE', 'COMPLETED'], true), match ($cStatus) {
+                    'ACTIVE'     => 'Berlaku',
+                    'EXPIRED'    => 'Masa berlaku habis',
+                    'COMPLETED'  => 'Selesai',
+                    'TERMINATED' => 'Diakhiri',
+                    default      => 'Draf',
+                });
+
+            case 'TRM':
+                $st = (new \App\Models\ContractStageModel())->find($id);
+                $kc = $st !== null ? (new \App\Models\ContractModel())->withDetails()->find((int) $st['contract_id']) : null;
+
+                return $kc === null || empty($st['bast_number']) ? null : $this->result($label, [
+                    'Nomor' => (string) $st['bast_number'], 'Tanggal' => format_date_id($st['bast_date']), 'Pemesan' => up($kc['customer_name']),
+                    'Kontrak' => (string) $kc['contract_number'], 'Termin' => $st['stage_no'] . ' · ' . up($st['title']),
+                    'Diterima oleh' => up((string) $st['bast_received_by']),
+                ], true, 'Sah');
+
             case 'DO':
             case 'BAST':
                 $n = (new DeliveryNoteModel())->withDetails()->find($id);

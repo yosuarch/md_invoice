@@ -194,5 +194,8 @@ return [
     'lookupUpdated' => '{0}: data diperbarui.',
     'lookupDeleted' => '{0}: data dihapus.',
     'lineTaxInvalid' => 'pilih tarif pajak yang valid',
-    'lineBelowMin' => 'harga di bawah harga minimum ({0}); hanya administrator yang dapat menyetujuinya',
+    'lineBelowMin' => 'harga di bawah harga minimum ({0}); ubah di penawaran, agar manajemen dapat menyetujuinya',
+    'priceApprovalPending' => 'Ada harga di bawah harga minimum yang menunggu persetujuan manajemen.',
+    'priceApprovalRejected' => 'Manajemen menolak harga di bawah minimum. Ubah baris yang ditandai terlebih dahulu.',
+    'priceApprovalNothing' => 'Tidak ada harga yang menunggu persetujuan.',
 ];

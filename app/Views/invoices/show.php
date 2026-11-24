@@ -46,7 +46,7 @@ $revUser  = static fn (array $r): string => (string) (($r['reversed_full_name'] 
 $buttons = '';
 
 if ($isDraft && $can['manage']) {
-    $buttons .= '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#issue-modal"><i class="bi bi-send-check me-1"></i>' . esc(lang('Invoices.issueInvoice')) . '</button>';
+    $buttons .= '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#issue-modal" ' . tip('invoiceIssue') . '><i class="bi bi-send-check me-1"></i>' . esc(lang('Invoices.issueInvoice')) . '</button>';
     $buttons .= '<a href="' . site_url("invoices/{$iid}/edit") . '" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>' . esc(lang('App.edit')) . '</a>';
     $buttons .= view('components/delete_button', [
         'action'  => site_url("invoices/{$iid}/delete"),
@@ -58,7 +58,7 @@ if ($isDraft && $can['manage']) {
 }
 
 if ($payable && $can['pay']) {
-    $buttons .= '<a href="' . site_url("invoices/{$iid}/payments/new") . '" class="btn btn-success"><i class="bi bi-cash-coin me-1"></i>' . esc(lang('Invoices.recordPayment')) . '</a>';
+    $buttons .= '<a href="' . site_url("invoices/{$iid}/payments/new") . '" class="btn btn-success" ' . tip('paymentRecord') . '><i class="bi bi-cash-coin me-1"></i>' . esc(lang('Invoices.recordPayment')) . '</a>';
 }
 
 if (bccomp($refundable, '0', 2) > 0 && $can['pay']) {
@@ -66,7 +66,7 @@ if (bccomp($refundable, '0', 2) > 0 && $can['pay']) {
 }
 
 if ($creditable && $can['credit']) {
-    $buttons .= '<a href="' . site_url("invoices/{$iid}/credit-notes/new") . '" class="btn btn-outline-primary"><i class="bi bi-arrow-return-left me-1"></i>' . esc(lang('Invoices.creditCancel')) . '</a>';
+    $buttons .= '<a href="' . site_url("invoices/{$iid}/credit-notes/new") . '" class="btn btn-outline-primary" ' . tip('creditNote') . '><i class="bi bi-arrow-return-left me-1"></i>' . esc(lang('Invoices.creditCancel')) . '</a>';
 }
 
 $toShip = array_filter($goodsLines, static fn (array $l): bool => bccomp((string) $l['remaining'], '0', 3) > 0) !== [];
@@ -78,7 +78,7 @@ if ($can['deliver'] && $toShip && in_array($status, \App\Services\DeliveryServic
 $buttons .= view('components/print_menu', ['items' => [['label' => $isDraft ? lang('Orders.invoiceDraftPreview') : lang('Invoices.invoiceNo', [$number]), 'url' => print_url("invoices/{$iid}/pdf")]]]);
 
 if ($payable && $can['void'] && ! $settled) {
-    $buttons .= '<button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#void-modal"><i class="bi bi-slash-circle me-1"></i>' . esc(lang('Invoices.void')) . '</button>';
+    $buttons .= '<button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#void-modal" ' . tip('invoiceVoid') . '><i class="bi bi-slash-circle me-1"></i>' . esc(lang('Invoices.void')) . '</button>';
 }
 ?>
 <?= $this->extend('layouts/app_layout') ?>
@@ -91,7 +91,7 @@ if ($payable && $can['void'] && ! $settled) {
     'title'      => ($isDraft ? lang('Invoices.draftInvoiceNo', [$iid]) : lang('Invoices.invoiceNo', [$number])),
     'subtitle'   => up($invoice['customer_name']),
     'breadcrumb' => [[lang('Invoices.invoices'), site_url('invoices')], [$number, '']],
-    'actions'    => $buttons,
+    'actions'    => $buttons . ' ' . view('components/deletion_request', ['type' => 'invoice', 'record' => $invoice]),
 ]) ?>
 
 <?php if ($isDraft) : ?>
@@ -186,7 +186,7 @@ if ($payable && $can['void'] && ! $settled) {
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-white fw-semibold"><?= lang('Proposals.items') ?></div>
             <div class="table-responsive">
-                <table class="table table-striped align-middle mb-0">
+                <table class="table table-striped align-middle mb-0 table-lines">
                     <thead class="table-light small">
                         <tr>
                             <th class="ps-3">#</th>
@@ -201,8 +201,8 @@ if ($payable && $can['void'] && ! $settled) {
                     <tbody>
                         <?php foreach ($items as $i => $item) : ?>
                             <tr>
-                                <td class="ps-3 text-body-secondary small"><?= $i + 1 ?></td>
-                                <td>
+                                <td class="ps-3 text-body-secondary small line-no"><?= $i + 1 ?></td>
+                                <td class="line-title">
                                     <?= esc(up($item['item_title'])) ?>
                                     <?php if (! empty($item['item_description'])) : ?><div class="small"><?= nl2br(esc($item['item_description'])) ?></div><?php endif ?>
                                     <div class="small text-body-secondary"><?= esc(implode(' · ', array_filter([$item['pl_sku'] ?? null, item_type_label($item['item_type'])]))) ?></div>
@@ -239,7 +239,7 @@ if ($payable && $can['void'] && ! $settled) {
 
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <span class="fw-semibold"><?= lang('Invoices.whTitle') ?></span>
+                <span class="fw-semibold" tabindex="0" <?= tip('withholding') ?>><?= lang('Invoices.whTitle') ?> <i class="bi bi-info-circle text-body-secondary small" aria-hidden="true"></i></span>
                 <?php if ($isDraft) : ?><span class="badge bg-secondary-subtle text-secondary-emphasis border"><?= lang('Invoices.whPreview') ?></span><?php endif ?>
             </div>
             <?php if ($withholding === []) : ?>
@@ -309,7 +309,7 @@ if ($payable && $can['void'] && ! $settled) {
                                             <div class="text-danger-emphasis"><span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle"><?= lang('Invoices.reversed') ?></span>
                                                 <?= esc(lang('Invoices.reversedBy', [format_date($p['reversed_at'], true), $revUser($p)])) ?> <?= esc($p['reversal_reason']) ?></div>
                                         <?php elseif ($can['reverse']) : ?>
-                                            <button type="button" class="btn btn-link btn-sm p-0 text-danger" data-bs-toggle="modal" data-bs-target="#reverse-payment-<?= (int) $p['id'] ?>"><?= lang('Invoices.reversePayment') ?></button>
+                                            <button type="button" class="btn btn-link btn-sm p-0 text-danger" data-bs-toggle="modal" data-bs-target="#reverse-payment-<?= (int) $p['id'] ?>" <?= tip('paymentReverse') ?>><?= lang('Invoices.reversePayment') ?></button>
                                         <?php endif ?>
                                     </td>
                                     <td class="text-end text-nowrap<?= $reversed ? ' text-decoration-line-through' : '' ?>"><?= esc(format_idr($p['amount'])) ?></td>

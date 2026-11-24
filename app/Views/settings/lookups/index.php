@@ -55,7 +55,7 @@ $display = static function (string $col, mixed $value) use ($cell, $formats, $de
 
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 table-stack">
             <thead class="table-dark">
                 <tr>
                     <?php foreach ($def['columns'] as $label) : ?>

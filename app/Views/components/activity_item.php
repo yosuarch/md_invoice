@@ -27,6 +27,7 @@ $aid      = (int) $a['id'];
         <div class="flex-grow-1 min-w-0">
             <div class="d-flex flex-wrap justify-content-between gap-1">
                 <div class="fw-semibold text-break">
+                    <?php if (($a['priority'] ?? 'NORMAL') === 'HIGH' && $open) : ?><span class="badge bg-danger me-1"><?= esc(code_label('taskPriority', 'HIGH')) ?></span><?php endif ?>
                     <?php if ($open) : ?><span class="badge <?= $overdue ? 'bg-danger' : ($dueToday ? 'bg-warning text-dark' : 'bg-primary-subtle text-primary-emphasis border') ?> me-1"><?= esc(lang('Activities.followUp')) ?></span><?php endif ?>
                     <?= esc($a['subject']) ?>
                 </div>
@@ -40,7 +41,7 @@ $aid      = (int) $a['id'];
             </div>
             <div class="small text-body-secondary">
                 <?= esc(lang('Activities.type_' . $a['activity_type'])) ?>
-                <?php if ($showSchool) : ?> · <a href="<?= site_url('customers/' . $a['customer_id']) ?>" class="text-reset"><?= esc(up($a['customer_name'])) ?></a><?php endif ?>
+                <?php if ($showSchool && $a['customer_id']) : ?> · <a href="<?= site_url('customers/' . $a['customer_id']) ?>" class="text-reset"><?= esc(up((string) $a['customer_name'])) ?></a><?php endif ?>
                 <?php if ($a['contact_id']) : ?> · <a href="<?= site_url('contacts/' . $a['contact_id']) ?>" class="text-reset"><i class="bi bi-person me-1"></i><?= esc(up(trim($a['cp_first_name'] . ' ' . ($a['cp_last_name'] ?? '')))) ?></a><?php endif ?>
                 <?php if ($a['proposal_id']) : ?> · <a href="<?= site_url('proposals/' . $a['proposal_id']) ?>" class="text-reset font-monospace"><?= esc($a['proposal_number']) ?></a><?php endif ?>
                 <?php if ($a['invoice_id']) : ?> · <a href="<?= site_url('invoices/' . $a['invoice_id']) ?>" class="text-reset font-monospace"><?= esc($a['invoice_number']) ?></a><?php endif ?>

@@ -75,10 +75,14 @@
      */
     function setup(root) {
         root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => bootstrap.Tooltip.getOrCreateInstance(el));
+        // tip() explanations: hover / keyboard focus (and long press on touch: focus on tap); never above a modal.
+        root.querySelectorAll('[data-tip]').forEach((el) => {
+            bootstrap.Tooltip.getOrCreateInstance(el, { title: el.dataset.tip, trigger: 'hover focus', delay: { show: 350, hide: 50 }, container: 'body' });
+        });
         root.querySelectorAll('.toast[data-autoshow]').forEach((el) => bootstrap.Toast.getOrCreateInstance(el).show());
 
-        // Lists stacked as cards on phones (.table-stack, CSS): every cell gets its column header as label.
-        root.querySelectorAll('table.table-stack').forEach(labelCells);
+        // Lists (.table-stack) and document lines (.table-lines) stacked as cards on phones (CSS): every cell gets its column header as label.
+        root.querySelectorAll('table.table-stack, table.table-lines').forEach(labelCells);
 
         // Jump to an anchor of the new page (e.g. #files after an upload).
         if (root === document.body && location.hash.length > 1) {
@@ -87,7 +91,7 @@
     }
 
     /**
-     * Copy the header text of each column into data-label of its body cells (used by .table-stack on phones).
+     * Copy the header text of each column into data-label of its body cells (used by .table-stack / .table-lines on phones).
      *
      * @param {HTMLTableElement} table
      */
@@ -224,6 +228,56 @@
         }
     });
 
+    // "?" next to a page title: open the guide in the side panel (the link still works without JavaScript).
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-help-topic]');
+        const panel = document.getElementById('help-panel');
+
+        if (!button || !panel || event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        bootstrap.Tooltip.getInstance(button)?.hide();
+        const body = panel.querySelector('[data-help-panel-body]');
+        body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>';
+        bootstrap.Offcanvas.getOrCreateInstance(panel).show();
+
+        try {
+            const response = await fetch(`${panel.dataset.helpUrl}/${encodeURIComponent(button.dataset.helpTopic)}?panel=1`, {
+                headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+
+            if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
+            }
+
+            body.innerHTML = await response.text();
+            const title = body.querySelector('[data-help-title]');
+            panel.querySelector('[data-help-panel-title]').textContent = title ? title.textContent : '';
+            if (window.htmx) {
+                htmx.process(body); // links in the guide navigate like the rest of the app
+            }
+        } catch (error) {
+            body.textContent = t('helpFailed');
+        }
+    }, true);
+
+    // tip() elements added later by page scripts (e.g. new document lines): create the tooltip on first hover / focus.
+    ['mouseover', 'focusin'].forEach((type) => document.addEventListener(type, (event) => {
+        const el = event.target.closest?.('[data-tip]');
+
+        if (el && !bootstrap.Tooltip.getInstance(el)) {
+            bootstrap.Tooltip.getOrCreateInstance(el, { title: el.dataset.tip, trigger: 'hover focus', delay: { show: 350, hide: 50 }, container: 'body' }).show();
+        }
+    }));
+
+    // A tooltip must not stay above an opening modal.
+    document.addEventListener('show.bs.modal', () => {
+        document.querySelectorAll('[data-tip]').forEach((el) => bootstrap.Tooltip.getInstance(el)?.hide());
+    });
+
     document.addEventListener('htmx:beforeSwap', (event) => {
         const { xhr, requestConfig } = event.detail;
         const url = xhr.responseURL || requestConfig?.path || location.href;
@@ -240,6 +294,9 @@
 
             return;
         }
+
+        // Tooltips live in <body>: hide and dispose them before the content they belong to is replaced.
+        (event.detail.target ?? document).querySelectorAll('[data-tip], [data-bs-toggle="tooltip"]').forEach((el) => bootstrap.Tooltip.getInstance(el)?.dispose());
 
         // A whole-page swap removes open modals/offcanvas; drop what Bootstrap left on <body>.
         if (event.detail.target === document.body) {
@@ -280,6 +337,23 @@
     }
 
     window.App.toast = showToast;
+
+    // ---------------------------------------------------------------------------------------------------------
+    // "Use a saved address" pickers (components/address_picker): copy the chosen address into the address box
+    // ---------------------------------------------------------------------------------------------------------
+
+    document.addEventListener('change', (event) => {
+        const select = event.target.closest?.('select[data-fill-target]');
+        const target = select ? document.querySelector(select.dataset.fillTarget) : null;
+
+        if (!select || !target || select.value === '') {
+            return;
+        }
+
+        target.value = select.value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        select.value = '';
+    });
 
     // ---------------------------------------------------------------------------------------------------------
     // Quick search dropdown (top bar): open while focused / typing, close on Escape or click outside

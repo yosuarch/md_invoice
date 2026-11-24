@@ -32,6 +32,14 @@
         </div>
     </div>
 
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="help-panel" aria-labelledby="help-panel-title" data-help-url="<?= site_url('help') ?>">
+        <div class="offcanvas-header border-bottom">
+            <h2 class="offcanvas-title h5 mb-0" id="help-panel-title"><i class="bi bi-question-circle me-2 text-primary" aria-hidden="true"></i><span data-help-panel-title><?= lang('Help.title') ?></span></h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="<?= esc(lang('App.close'), 'attr') ?>"></button>
+        </div>
+        <div class="offcanvas-body" data-help-panel-body></div>
+    </div>
+
     <?= $this->include('layouts/common/scripts') ?>
 </body>
 </html>

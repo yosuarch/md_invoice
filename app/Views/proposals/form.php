@@ -29,7 +29,7 @@ $errors  = form_errors();
 
 <?= $this->section('content') ?>
 
-<?= view('components/page_header', [
+<?= view('components/page_header', ['help' => 'proposals', 
     'title'      => $title,
     'subtitle'   => $isEdit ? up($proposal['customer_name']) : lang('Proposals.numberOnSave'),
     'breadcrumb' => array_merge(
@@ -40,7 +40,7 @@ $errors  = form_errors();
 
 <form action="<?= $action ?>" method="post" novalidate id="proposal-form"
       data-customers-url="<?= site_url('api/customers') ?>"
-      data-products-url="<?= site_url('api/products') ?>">
+      data-products-url="<?= site_url('api/products') . (! empty($contract['id']) ? '?contract=' . (int) $contract['id'] : '') ?>">
     <?= csrf_field() ?>
 
     <?php if (! empty($negotiation)) : ?>
@@ -74,12 +74,17 @@ $errors  = form_errors();
             <div class="col-12 col-lg-6">
                 <label for="customer_search" class="form-label"><?= lang('App.customer') ?> <span class="text-danger">*</span></label>
                 <input type="hidden" name="customer_id" id="customer_id" value="<?= esc((string) ($customer['id'] ?? '')) ?>">
+                <?php if (($contract ?? null) !== null || $isEdit) : ?>
+                    <input type="hidden" name="contract_id" value="<?= (int) ($contract['id'] ?? 0) ?: '' ?>">
+                    <input type="hidden" name="contract_fixed" value="1">
+                <?php endif ?>
+                <?php $locked = $isEdit || ($contract ?? null) !== null ?>
                 <div class="position-relative">
                     <div class="input-group has-validation">
                         <input type="text" class="form-control<?= invalid('customer_id') ?>" id="customer_search" autocomplete="off"
-                               placeholder="<?= esc(lang('Proposals.customerSearchHint'), 'attr') ?>" <?= $isEdit ? '' : 'autofocus' ?>
+                               placeholder="<?= esc(lang('Proposals.customerSearchHint'), 'attr') ?>" <?= $isEdit ? '' : 'autofocus' ?><?= ($contract ?? null) !== null ? ' readonly' : '' ?>
                                value="<?= esc(up($customer['cl_organization_name'] ?? '')) ?>">
-                        <?php if (! $isEdit) : ?>
+                        <?php if (! $locked) : ?>
                             <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#quick-customer" title="<?= esc(lang('Proposals.addNewSchool'), 'attr') ?>">
                                 <i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline ms-1"><?= lang('Proposals.newSchool') ?></span>
                             </button>
@@ -87,6 +92,23 @@ $errors  = form_errors();
                         <?= field_error('customer_id') ?>
                     </div>
                 </div>
+                <?php if (($contract ?? null) !== null) : ?>
+                    <div class="small mt-1"><i class="bi bi-file-earmark-ruled me-1"></i><?= lang('Contracts.callOffOf') ?>
+                        <a href="<?= site_url('contracts/' . $contract['id']) ?>" hx-boost="false" target="_blank" class="fw-semibold"><?= esc(\App\Models\ContractModel::displayNumber($contract)) ?></a> · <?= esc(up($contract['title'])) ?></div>
+                    <?= field_error('contract_id') ?>
+                <?php endif ?>
+                <?php if (($contract ?? null) === null && ! $isEdit) : ?>
+                    <div class="mt-2" data-contract-box<?= empty($contractOptions) ? ' hidden' : '' ?>>
+                        <label for="contract_select" class="form-label small mb-1"><i class="bi bi-file-earmark-ruled me-1"></i><?= lang('Contracts.partOfContract') ?></label>
+                        <select class="form-select form-select-sm<?= invalid('contract_id') ?>" id="contract_select" name="contract_id">
+                            <option value=""><?= lang('Contracts.noContract') ?></option>
+                            <?php foreach ($contractOptions ?? [] as $cid => $label) : ?>
+                                <option value="<?= $cid ?>"<?= (string) old('contract_id') === (string) $cid ? ' selected' : '' ?>><?= esc($label) ?></option>
+                            <?php endforeach ?>
+                        </select>
+                        <?= field_error('contract_id') ?>
+                    </div>
+                <?php endif ?>
                 <div class="form-text" id="customer_info">
                     <?php if ($customer !== null && $customer['school_status']) : ?>
                         <?= esc(code_label('schoolStatus', $customer['school_status'])) ?><?= $customer['npsn'] ? ' · NPSN ' . esc($customer['npsn']) : '' ?>
@@ -131,6 +153,12 @@ $errors  = form_errors();
                     <?php endforeach ?>
                 </select>
                 <?= field_error('funding_source_id') ?>
+            </div>
+            <div class="col-12 col-md-6 col-lg-3">
+                <label for="budget_reference" class="form-label"><?= lang('Proposals.budgetReference') ?></label>
+                <input type="text" class="form-control<?= invalid('budget_reference') ?>" id="budget_reference" name="budget_reference" maxlength="64"
+                       value="<?= esc(form_value('budget_reference', $proposal)) ?>" placeholder="<?= esc(lang('Proposals.budgetReferenceHint'), 'attr') ?>">
+                <?= field_error('budget_reference') ?>
             </div>
             <div class="col-12 col-md-6 col-lg-3">
                 <label for="valid_until" class="form-label"><?= lang('Proposals.validUntil') ?></label>
@@ -227,7 +255,7 @@ $errors  = form_errors();
         </div>
     </div>
 
-    <div class="d-flex gap-2 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-4 form-actions">
         <?php if (! empty($negotiation)) : ?>
             <button type="submit" name="send" value="1" class="btn btn-primary"><i class="bi bi-send me-1"></i><?= esc(lang('Proposals.saveAndSend', [(int) $negotiation['next']])) ?></button>
             <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check-lg me-1"></i><?= lang('Proposals.saveSendLater') ?></button>
