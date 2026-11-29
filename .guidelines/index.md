@@ -12,9 +12,10 @@ To ensure consistency and adherence to project standards, you MUST refer to the 
 4. **UI/UX & Layout:** See `ui_ux_guidelines.md` for the "Look & Feel" (staff layout, screens, badges).
 5. **Coding Standards:** See `rules.md` for the "Rules" (Naming, Security, Money handling, AI behavior).
 6. **Roadmap:** See `roadmap.md` for the current phase and open questions.
+7. **Legal Compliance:** See `compliance.md` for the "Limits" (Indonesian law: ARKAS ceiling, no cashback / rebates / bonuses, SPK addendum, tax, contracts with state-funded customers).
 
 ## Operational Workflow
-- **Analysis:** Always analyze the request against `intent.md`, `database.md` and `architecture.md`.
+- **Analysis:** Always analyze the request against `intent.md`, `database.md`, `architecture.md` and `compliance.md`; flag any conflict with `compliance.md` before writing code.
 - **Design:** Ensure any new UI component follows `ui_ux_guidelines.md`.
 - **Implementation:** Write code following the standards in `rules.md`.
 - **Verification:** Cross-check the final output against all documents.
