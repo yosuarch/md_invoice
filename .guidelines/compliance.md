@@ -16,7 +16,7 @@ These rules were written 2026-11-23 from the developer's description of the busi
 - The SPK price is binding. A change is only possible **before invoicing**, through a written **SPK addendum** signed by both parties and approved by management; a price above the original budget price needs the school's **revised ARKAS** reference on the addendum.
 - Without the school's agreement the store delivers at the SPK price (and absorbs the loss), reduces the quantity by agreement (addendum), or cancels with a reason.
 - Never: a silent price increase on the invoice, a lower-spec substitute, splitting an order to dodge thresholds, back-dated documents.
-- Best practice for middle-man orders: lock the vendor price with a purchase order right after the SPK (back-to-back buying).
+- Best practice for middle-man orders: lock the vendor price right after the SPK with a valid vendor quotation (validity on the product source) or a supply contract; **(rev 2026-11-24)** the purchase orders themselves are drafted from the delivery note (vendor split per line).
 
 ## 4. Tax
 - PPN, PPN collection by public-school treasurers, PPh 22 and PPh 23 follow `tax_withholding_rule` (see `database.md` §8a). Discounts reduce the DPP on the document.

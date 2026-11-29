@@ -68,6 +68,10 @@ if (user_can('purchases.receive') && $open) {
                     <?php endif ?>
                     <dt class="col-5 text-body-secondary fw-normal"><?= lang('Purchases.forOrder') ?></dt>
                     <dd class="col-7"><?= $po['proposal_id'] ? '<a href="' . site_url('proposals/' . $po['proposal_id']) . '">' . esc($po['proposal_number']) . '</a><div class="text-body-secondary">' . esc(up((string) $po['customer_name'])) . '</div>' : esc(lang('Purchases.forStock')) ?></dd>
+                    <?php if (! empty($po['delivery_note_id'])) : ?>
+                        <dt class="col-5 text-body-secondary fw-normal"><?= lang('Purchases.forDelivery') ?></dt>
+                        <dd class="col-7"><a href="<?= site_url('deliveries/' . $po['delivery_note_id']) ?>"><?= esc((string) $po['delivery_number']) ?></a></dd>
+                    <?php endif ?>
                     <dt class="col-5 text-body-secondary fw-normal"><?= lang('App.date') ?></dt><dd class="col-7"><?= esc(format_date($po['order_date'])) ?></dd>
                     <dt class="col-5 text-body-secondary fw-normal"><?= lang('Purchases.expected') ?></dt><dd class="col-7"><?= esc(format_date($po['expected_date']) ?: '-') ?></dd>
                     <?php if ($po['status'] !== 'DRAFT') : ?>

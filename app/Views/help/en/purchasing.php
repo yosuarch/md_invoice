@@ -1,11 +1,12 @@
 <h2 id="vendors">Vendors</h2>
 <p>Vendor data: NPWP, PKP status (only PKP vendors charge PPN), address, WhatsApp, bank account, payment terms. Upload the vendor's quotations and price lists in its files card. The vendor page shows a scorecard.</p>
 
-<h2 id="from-proposal">Ordering from vendors for a proposal</h2>
+<h2 id="from-delivery">Ordering from vendors for a school order</h2>
 <ol>
-    <li>On an approved proposal: <strong>Order from vendors</strong>.</li>
-    <li>Per line choose the <strong>source</strong> (own stock, or a vendor with its cost and lead time) and the <strong>delivery</strong> (to the store, or directly to the school).</li>
-    <li>Draft POs are created per vendor and delivery. When the vendor has one active contract, the PO is linked to it and uses its agreed prices.</li>
+    <li>On the issued invoice: <strong>Create delivery note</strong>.</li>
+    <li>Per line, <strong>split</strong> the quantity over its sources: own stock, or a vendor (with cost and lead time), and choose where the vendor delivers (directly to the school, or to our store).</li>
+    <li>Saving the delivery note creates one draft PO per vendor and delivery, linked to the note. When the vendor has one active contract, the PO uses its agreed prices.</li>
+    <li>Check the prices on each draft and <strong>Send</strong> it (WhatsApp). The delivery note page lists its POs.</li>
 </ol>
 
 <h2 id="po">Purchase orders</h2>

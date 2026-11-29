@@ -20,6 +20,8 @@ use RuntimeException;
  * - THIRD_PARTY shipment requires the courier name
  * - PREPARING → SHIPPED (markShipped) → DELIVERED (receiver + date), tracking updates while open;
  *   open notes can be CANCELLED (reason); never deleted, lines fixed; every step is logged in delivery_note_event
+ * - vendor split: each line's quantity can be split over own stock and vendors (direct to the school or to our store);
+ *   the vendor parts become draft POs linked to the note (PurchaseOrderService::createForDelivery())
  */
 final class DeliveryService
 {
@@ -37,10 +39,125 @@ final class DeliveryService
      */
     public const DELIVERABLE = [InvoiceWorkflow::ISSUED, InvoiceWorkflow::PARTIALLY_PAID, InvoiceWorkflow::OVERDUE, InvoiceWorkflow::PAID];
 
+    /** Source value of a split that comes from our own stock (no PO). */
+    public const STOCK = 'stock';
+
+    /**
+     * Draft POs created by the last create() call.
+     *
+     * @var list<int>
+     */
+    private array $createdOrders = [];
+
     public function __construct(
         private readonly DeliveryNoteModel $notes = new DeliveryNoteModel(),
         private readonly DeliveryNoteItemModel $items = new DeliveryNoteItemModel(),
     ) {
+    }
+
+    /**
+     * Draft POs created by the last create() call (vendor splits).
+     *
+     * @return list<int>
+     */
+    public function createdOrders(): array
+    {
+        return $this->createdOrders;
+    }
+
+    /**
+     * Splits of one posted line: `splits` rows (quantity, source = 'stock' | vendor id, ship = CUSTOMER | STORE) or the
+     * plain `quantity` of older forms (one own-stock split). Rows without a quantity or with 0 are left out.
+     *
+     * @param array<string, mixed> $line Posted line.
+     *
+     * @return list<array{quantity: string, source: string, ship: string}>
+     */
+    public static function normalizeSplits(array $line): array
+    {
+        $rows = isset($line['splits']) && is_array($line['splits'])
+            ? $line['splits']
+            : [['quantity' => $line['quantity'] ?? '', 'source' => self::STOCK, 'ship' => 'CUSTOMER']];
+        $out  = [];
+
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $qty = trim((string) ($row['quantity'] ?? ''));
+
+            if ($qty === '' || (DocumentLines::isDecimal($qty, 3) && bccomp($qty, '0', 3) === 0)) {
+                continue;
+            }
+
+            $source = trim((string) ($row['source'] ?? self::STOCK));
+            $out[]  = [
+                'quantity' => $qty,
+                'source'   => $source === '' ? self::STOCK : $source,
+                'ship'     => ($row['ship'] ?? '') === 'STORE' ? 'STORE' : 'CUSTOMER',
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * First error of a line's splits, or null: numbers, total within the remaining quantity, vendors known and allowed.
+     *
+     * @param list<array{quantity: string, source: string, ship: string}> $splits      normalizeSplits() result.
+     * @param string                                                       $remaining   Quantity left to ship.
+     * @param string                                                       $unit        Unit code (message).
+     * @param bool                                                         $canPurchase The user may create POs (purchases.manage).
+     * @param array<int, mixed>                                            $vendors     Active vendors by id.
+     *
+     * @return string|null
+     */
+    public static function splitErrors(array $splits, string $remaining, string $unit, bool $canPurchase, array $vendors): ?string
+    {
+        $total = '0';
+
+        foreach ($splits as $split) {
+            if (! DocumentLines::isDecimal($split['quantity'], 3) || bccomp($split['quantity'], '0', 3) < 0) {
+                return lang('Messages.lineQtyNumber');
+            }
+
+            if ($split['source'] !== self::STOCK) {
+                if (! $canPurchase) {
+                    return lang('Deliveries.splitNoPermission');
+                }
+
+                if (! ctype_digit($split['source']) || ! isset($vendors[(int) $split['source']])) {
+                    return lang('Deliveries.splitVendorInvalid');
+                }
+            }
+
+            $total = bcadd($total, $split['quantity'], 3);
+        }
+
+        return bccomp($total, $remaining, 3) > 0 ? lang('Messages.leftToShip', [format_qty($remaining), $unit]) : null;
+    }
+
+    /**
+     * Vendor splits grouped into draft POs: vendor + delivery (PurchaseOrderService::groupKey()); own stock is left out.
+     *
+     * @param list<array<string, mixed>> $rows Rows: invoice_item, delivery_note_item_id, quantity, source, ship.
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public static function groupSplits(array $rows): array
+    {
+        $groups = [];
+
+        foreach ($rows as $row) {
+            if ($row['source'] === self::STOCK) {
+                continue;
+            }
+
+            $groups[PurchaseOrderService::groupKey((int) $row['source'], (string) $row['ship'])][] = $row;
+        }
+
+        return $groups;
     }
 
     /**
@@ -95,19 +212,22 @@ final class DeliveryService
      *
      * @param int                                     $invoiceId Invoice id.
      * @param array<string, mixed>                    $header    FIELDS.
-     * @param array<int|string, array<string, mixed>> $lines     Keyed by invoice_item_id: [quantity].
+     * @param array<int|string, array<string, mixed>> $lines     Keyed by invoice_item_id: [splits => [quantity, source, ship]] or [quantity].
      * @param int                                     $userId    Creating user.
+     * @param bool                                    $canPurchase Vendor splits allowed (purchases.manage); they become draft POs.
      *
      * @return int New delivery note id.
      *
      * @throws ValidationFailed Field errors (FIELDS, "lines.<invoice_item_id>", lines).
      * @throws RuntimeException When the invoice cannot be delivered.
      */
-    public function create(int $invoiceId, array $header, array $lines, int $userId): int
+    public function create(int $invoiceId, array $header, array $lines, int $userId, bool $canPurchase = false): int
     {
-        $header = $this->clean($header);
+        $header              = $this->clean($header);
+        $this->createdOrders = [];
+        $vendors             = (new \App\Models\VendorModel())->activeOptions();
 
-        return Transaction::run(function (BaseConnection $db) use ($invoiceId, $header, $lines, $userId): int {
+        return Transaction::run(function (BaseConnection $db) use ($invoiceId, $header, $lines, $userId, $canPurchase, $vendors): int {
             $invoice = (new InvoiceService())->lockInvoice($db, $invoiceId);
 
             if (! in_array($invoice['status_code'], self::DELIVERABLE, true)) {
@@ -122,17 +242,14 @@ final class DeliveryService
             $rows   = [];
 
             foreach ($this->deliverableLines($invoiceId) as $n => $item) {
-                $qty = trim((string) ($lines[$item['id']]['quantity'] ?? ''));
+                $posted = $lines[$item['id']] ?? [];
+                $splits = self::normalizeSplits(is_array($posted) ? $posted : []);
 
-                if ($qty === '' || (DocumentLines::isDecimal($qty, 3) && bccomp($qty, '0', 3) === 0)) {
+                if ($splits === []) {
                     continue;
                 }
 
-                $error = match (true) {
-                    ! DocumentLines::isDecimal($qty, 3)                => lang('Messages.lineQtyNumber'),
-                    bccomp($qty, (string) $item['remaining'], 3) > 0   => lang('Messages.leftToShip', [format_qty($item['remaining']), $item['unit_code']]),
-                    default                                            => null,
-                };
+                $error = self::splitErrors($splits, (string) $item['remaining'], (string) $item['unit_code'], $canPurchase, $vendors);
 
                 if ($error !== null) {
                     $errors['lines.' . $item['id']] = lang('Messages.lineNamed', [$n + 1, up($item['item_title']), $error]);
@@ -140,7 +257,13 @@ final class DeliveryService
                     continue;
                 }
 
-                $rows[] = ['invoice_item_id' => (int) $item['id'], 'quantity' => $qty];
+                $qty = array_reduce($splits, static fn (string $sum, array $sp): string => bcadd($sum, $sp['quantity'], 3), '0');
+
+                if (bccomp($qty, '0', 3) === 0) {
+                    continue;
+                }
+
+                $rows[] = ['invoice_item_id' => (int) $item['id'], 'quantity' => $qty, 'item' => $item, 'splits' => $splits];
             }
 
             if ($errors === [] && $rows === []) {
@@ -162,11 +285,18 @@ final class DeliveryService
                 throw new ValidationFailed($this->notes->errors());
             }
 
+            $vendorRows = [];
+
             foreach ($rows as $row) {
-                $this->items->insert($row + ['delivery_note_id' => (int) $id]);
+                $itemId = $this->items->insert(['invoice_item_id' => $row['invoice_item_id'], 'quantity' => $row['quantity'], 'delivery_note_id' => (int) $id]);
+
+                foreach ($row['splits'] as $split) {
+                    $vendorRows[] = $split + ['invoice_item' => $row['item'], 'delivery_note_item_id' => (int) $itemId];
+                }
             }
 
             $this->logEvent((int) $id, 'CREATED', date('Y-m-d H:i:s'), $userId, null, $header['note']);
+            $this->createdOrders = (new PurchaseOrderService())->createForDelivery((int) $id, self::groupSplits($vendorRows), $userId);
 
             return (int) $id;
         });
@@ -341,12 +471,12 @@ final class DeliveryService
      * @param string $reason Why (required).
      * @param int    $userId Current user.
      *
-     * @return void
+     * @return list<string> Numbers of sent POs of this note that stay open (to cancel with the vendor); its draft POs are deleted.
      *
      * @throws ValidationFailed
      * @throws RuntimeException When the note is not open.
      */
-    public function cancel(int $id, string $reason, int $userId): void
+    public function cancel(int $id, string $reason, int $userId): array
     {
         $reason = trim($reason);
 
@@ -354,11 +484,24 @@ final class DeliveryService
             throw new ValidationFailed(['cancel_reason' => lang('Messages.reasonRequired2000')]);
         }
 
-        Transaction::run(function (BaseConnection $db) use ($id, $reason, $userId): void {
+        return Transaction::run(function (BaseConnection $db) use ($id, $reason, $userId): array {
             $this->assertOpen($this->lockNote($db, $id));
             $now = date('Y-m-d H:i:s');
             $this->notes->update($id, ['cancelled_at' => $now, 'cancelled_by' => $userId, 'cancel_reason' => $reason]);
             $this->logEvent($id, 'CANCELLED', $now, $userId, null, $reason);
+
+            $open    = [];
+            $service = new PurchaseOrderService();
+
+            foreach ((new \App\Models\PurchaseOrderModel())->where('delivery_note_id', $id)->whereIn('status', ['DRAFT', 'SENT', 'PARTIALLY_RECEIVED'])->findAll() as $po) {
+                if ($po['status'] === 'DRAFT') {
+                    $service->deleteDraft((int) $po['id']);
+                } else {
+                    $open[] = (string) $po['po_number'];
+                }
+            }
+
+            return $open;
         });
     }
 

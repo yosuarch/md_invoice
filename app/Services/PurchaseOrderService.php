@@ -20,8 +20,8 @@ use RuntimeException;
  * Purchase orders to vendors (Warung Sahabat buys the items of a school order, "back-to-back"):
  * - draft (placeholder number DRAFT-<random>, editable) → sent (PO number from document_sequence, locked) →
  *   partly received / received (goods receipts) or cancelled (with a reason, only while nothing was received);
- * - createFromProposal(): drafts per vendor from an approved proposal's goods lines (quantities still to order,
- *   cost price of the vendor's product source);
+ * - createForDelivery(): drafts per vendor and delivery from the vendor splits of a delivery note (linked to the note
+ *   and its lines; agreed contract price, else the cost price of the vendor's product source);
  * - product sources (product_vendor): cost per vendor, one preferred source per product / variant.
  * Lines are excl. tax (price_base EXCL); the vendor's PPN only when the vendor is PKP. Cost data is internal.
  */
@@ -54,7 +54,8 @@ final class PurchaseOrderService
      */
     public function create(array $header, array $rows, int $userId): int
     {
-        $header = $this->cleanHeader($header);
+        $link   = (int) ($header['delivery_note_id'] ?? 0); // set by createForDelivery() only, never from the form
+        $header = $this->cleanHeader($header) + ['delivery_note_id' => $link > 0 ? $link : null];
         $lines  = $this->prepareLines($rows, [], (int) $header['vendor_id']);
         $this->checkContract($header, $lines);
 
@@ -421,94 +422,67 @@ final class PurchaseOrderService
     }
 
     /**
-     * Draft POs from an approved proposal: its goods lines not yet ordered on a non-cancelled PO, one draft per vendor
-     * and delivery (to our store, or direct to the school with the school's shipping address).
+     * Draft POs for a delivery note's vendor splits, one draft per vendor and delivery (to our store, or direct to the
+     * school at the note's shipping address). Called by DeliveryService::create() inside its transaction.
      *
-     * @param int                      $proposalId Proposal id (STORE_APPROVE).
-     * @param array<int|string, mixed> $vendorFor  Proposal line id => vendor id | 'stock' (own stock, no PO; 'skip' = same).
-     *                                             Missing = the first source (preferred).
-     * @param array<int|string, mixed> $shipFor    Proposal line id => STORE | CUSTOMER (default STORE).
-     * @param int                      $userId     Creating user.
+     * @param int                                 $noteId Delivery note id (just created).
+     * @param array<string, list<array<string, mixed>>> $groups groupKey() => rows: invoice_item (array), delivery_note_item_id,
+     *                                                    quantity (DeliveryService::groupSplits()).
+     * @param int                                 $userId Creating user.
      *
      * @return list<int> New PO ids.
-     *
-     * @throws RuntimeException When nothing can be ordered or a line has no vendor.
      */
-    public function createFromProposal(int $proposalId, array $vendorFor, array $shipFor, int $userId): array
+    public function createForDelivery(int $noteId, array $groups, int $userId): array
     {
-        $proposal = (new \App\Models\ProposalModel())->withDetails()->find($proposalId) ?? throw new RuntimeException(lang('Messages.notFoundProposal'));
-
-        if ($proposal['status_code'] !== ProposalWorkflow::STORE_APPROVE) {
-            throw new RuntimeException(lang('Purchases.proposalNotApproved'));
-        }
-
-        $groups  = [];
-        $missing = [];
-
-        foreach ($this->openToOrder($proposalId) as $line) {
-            $choice = (string) ($vendorFor[$line['id']] ?? '');
-
-            if ($choice === 'stock' || $choice === 'skip') {
-                continue;
-            }
-
-            $vendorId = (int) $choice ?: (int) ($line['preferred_vendor_id'] ?? 0);
-
-            if ($vendorId === 0) {
-                $missing[] = up($line['item_title']);
-
-                continue;
-            }
-
-            $groups[self::groupKey($vendorId, (string) ($shipFor[$line['id']] ?? 'STORE'))][] = $line;
-        }
-
-        if ($missing !== []) {
-            throw new RuntimeException(lang('Purchases.lineWithoutVendor', [implode(', ', $missing)]));
-        }
-
         if ($groups === []) {
-            throw new RuntimeException(lang('Purchases.nothingToOrder'));
+            return [];
         }
 
-        $schoolAddress = (new DeliveryService())->defaultAddress((int) $proposal['customer_id']);
+        $note = db_connect()->query('SELECT d.id, d.invoice_id, d.shipping_address, i.proposal_id, c.cl_organization_name AS customer_name FROM delivery_note d'
+            . ' JOIN invoice i ON i.id = d.invoice_id JOIN customer_list c ON c.id = i.customer_id WHERE d.id = ?', [$noteId])->getRowArray()
+            ?? throw new RuntimeException(lang('Messages.notFoundDelivery'));
+        $mapped = $note['proposal_id'] !== null ? self::mapProposalItems(
+            (new \App\Models\InvoiceItemModel())->where('invoice_id', $note['invoice_id'])->orderBy('id')->findAll(),
+            (new ProposalItemModel())->where('proposal_id', $note['proposal_id'])->orderBy('id')->findAll(),
+        ) : [];
 
-        return Transaction::run(function () use ($groups, $proposalId, $userId, $schoolAddress, $proposal): array {
-            $ids     = [];
-            $sources = new ProductVendorModel();
-
+        return Transaction::run(function () use ($groups, $note, $mapped, $userId, $noteId): array {
+            $ids       = [];
+            $sources   = new ProductVendorModel();
             $contracts = new ContractService();
 
-            foreach ($groups as $key => $lines) {
+            foreach ($groups as $key => $rows) {
                 [$vendorId, $shipTo] = explode(':', $key);
                 $vendorId            = (int) $vendorId;
-                $rows                = [];
                 $contract            = $contracts->autoContract('VENDOR', $vendorId);
                 $agreed              = $contract !== null ? (new \App\Models\ContractPriceModel())->priceMap((int) $contract['id']) : [];
+                $lines               = [];
 
-                foreach ($lines as $line) {
-                    $source = $sources->where(['product_id' => $line['product_id'], 'variant_key' => (int) ($line['variant_id'] ?? 0), 'vendor_id' => $vendorId])->first()
-                        ?? $sources->where(['product_id' => $line['product_id'], 'variant_key' => 0, 'vendor_id' => $vendorId])->first();
-                    $rows[] = [
-                        'product_id'       => $line['product_id'],
-                        'variant_id'       => $line['variant_id'],
-                        'proposal_item_id' => $line['id'],
-                        'item_title'       => $line['item_title'],
-                        'item_description' => $line['item_description'],
-                        'quantity'         => $line['open_qty'],
-                        'unit_price'       => ContractService::agreedPrice($agreed, (int) $line['product_id'], isset($line['variant_id']) ? (int) $line['variant_id'] : null) ?? $source['cost_price'] ?? '0',
-                        'tax_code'         => null,
+                foreach ($rows as $row) {
+                    $item   = $row['invoice_item'];
+                    $source = $sources->where(['product_id' => $item['product_id'], 'variant_key' => (int) ($item['variant_id'] ?? 0), 'vendor_id' => $vendorId])->first()
+                        ?? $sources->where(['product_id' => $item['product_id'], 'variant_key' => 0, 'vendor_id' => $vendorId])->first();
+                    $lines[] = [
+                        'product_id'            => $item['product_id'],
+                        'variant_id'            => $item['variant_id'],
+                        'proposal_item_id'      => $mapped[(int) $item['id']] ?? null,
+                        'delivery_note_item_id' => $row['delivery_note_item_id'],
+                        'item_title'            => $item['item_title'],
+                        'item_description'      => $item['item_description'] ?? null,
+                        'quantity'              => $row['quantity'],
+                        'unit_price'            => ContractService::agreedPrice($agreed, (int) $item['product_id'], isset($item['variant_id']) ? (int) $item['variant_id'] : null) ?? $source['cost_price'] ?? '0',
+                        'tax_code'              => null,
                     ];
                 }
 
-                $header = ['vendor_id' => $vendorId, 'contract_id' => $contract['id'] ?? null, 'proposal_id' => $proposalId, 'ship_to' => $shipTo];
+                $header = ['vendor_id' => $vendorId, 'contract_id' => $contract['id'] ?? null, 'proposal_id' => $note['proposal_id'], 'delivery_note_id' => $noteId, 'ship_to' => $shipTo];
 
                 if ($shipTo === 'CUSTOMER') {
-                    $header['ship_address'] = $schoolAddress;
-                    $header['notes']        = lang('Purchases.directNote', [up((string) $proposal['customer_name'])], 'id');
+                    $header['ship_address'] = $note['shipping_address'];
+                    $header['notes']        = lang('Purchases.directNote', [up((string) $note['customer_name'])], 'id');
                 }
 
-                $ids[] = $this->create($header, $rows, $userId);
+                $ids[] = $this->create($header, $lines, $userId);
             }
 
             return $ids;
@@ -516,52 +490,64 @@ final class PurchaseOrderService
     }
 
     /**
-     * Goods lines of a proposal with the quantity not yet on a non-cancelled PO, and the preferred vendor.
+     * Vendor sources of a product / variant for the delivery split: active vendors, variant-specific first, sorted by
+     * sortSources() (preferred, then valid quotes by cost, then expired).
      *
-     * @param int $proposalId Proposal id.
+     * @param int      $productId Product id.
+     * @param int|null $variantId Variant id.
      *
-     * @return list<array<string, mixed>> Proposal lines + open_qty, ordered_qty, sources (sortSources()), preferred_vendor_id,
-     *                                    preferred_vendor, preferred_cost, source_valid_until, source_expired.
+     * @return list<array<string, mixed>> vendor_id, vd_name, cost_price, lead_time_days, valid_until, is_preferred, variant_key, expired.
      */
-    public function openToOrder(int $proposalId): array
+    public function sourcesFor(int $productId, ?int $variantId): array
     {
-        $db    = db_connect();
-        $out   = [];
-        $lines = (new ProposalItemModel())->where('proposal_id', $proposalId)->where('item_type', 'GOODS')->orderBy('id')->findAll();
+        $today = date('Y-m-d');
+        $rows  = db_connect()->table('product_vendor pv')
+            ->select('pv.vendor_id, v.vd_name, pv.cost_price, pv.lead_time_days, pv.valid_until, pv.is_preferred, pv.variant_key')
+            ->join('vendor_list v', 'v.id = pv.vendor_id')
+            ->where('pv.product_id', $productId)->whereIn('pv.variant_key', [(int) ($variantId ?? 0), 0])
+            ->where('v.is_active', 1)->where('v.deleted_at', null)
+            ->orderBy('pv.variant_key', 'DESC')
+            ->get()->getResultArray();
+        $seen = [];
+        $out  = [];
 
-        foreach ($lines as $line) {
-            $ordered = (string) ($db->query(
-                'SELECT COALESCE(SUM(i.quantity), 0) AS q FROM purchase_order_item i JOIN purchase_order p ON p.id = i.purchase_order_id'
-                . " WHERE i.proposal_item_id = ? AND i.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status <> 'CANCELLED'",
-                [$line['id']],
-            )->getRowArray()['q'] ?? '0');
-            $open = bcsub((string) $line['cpi_quantity'], $ordered, 3);
-
-            if (bccomp($open, '0', 3) <= 0) {
+        foreach ($rows as $r) { // a variant source wins over the product source of the same vendor
+            if (isset($seen[(int) $r['vendor_id']])) {
                 continue;
             }
 
-            $today   = date('Y-m-d');
-            $sources = array_map(static fn (array $r): array => $r + ['expired' => self::sourceExpired($r, $today)], $db->table('product_vendor pv')
-                ->select('pv.vendor_id, v.vd_name, pv.cost_price, pv.lead_time_days, pv.valid_until, pv.is_preferred, pv.variant_key')
-                ->join('vendor_list v', 'v.id = pv.vendor_id')
-                ->where('pv.product_id', $line['product_id'])->whereIn('pv.variant_key', [(int) ($line['variant_id'] ?? 0), 0])
-                ->where('v.is_active', 1)->where('v.deleted_at', null)
-                ->orderBy('pv.variant_key', 'DESC')
-                ->get()->getResultArray());
-            $sources   = self::sortSources($sources);
-            $preferred = $sources[0] ?? null;
+            $seen[(int) $r['vendor_id']] = true;
+            $out[]                       = $r + ['expired' => self::sourceExpired($r, $today)];
+        }
 
-            $out[] = $line + [
-                'open_qty'            => $open,
-                'ordered_qty'         => $ordered,
-                'sources'             => $sources,
-                'preferred_vendor_id' => $preferred['vendor_id'] ?? null,
-                'preferred_vendor'    => $preferred['vd_name'] ?? null,
-                'preferred_cost'      => $preferred['cost_price'] ?? null,
-                'source_valid_until'  => $preferred['valid_until'] ?? null,
-                'source_expired'      => $preferred !== null && $preferred['expired'],
-            ];
+        return self::sortSources($out);
+    }
+
+    /**
+     * Match the lines of an invoice to the proposal lines they were copied from: same product and variant, in line order,
+     * each proposal line used once.
+     *
+     * @param list<array<string, mixed>> $invoiceItems  All lines of the invoice: id, product_id, variant_id (in line order).
+     * @param list<array<string, mixed>> $proposalLines Lines of its proposal: id, product_id, variant_id (in line order).
+     *
+     * @return array<int, int> Invoice line id => proposal line id (unmatched lines left out).
+     */
+    public static function mapProposalItems(array $invoiceItems, array $proposalLines): array
+    {
+        $pool = [];
+
+        foreach ($proposalLines as $p) {
+            $pool[(int) $p['product_id'] . ':' . (int) ($p['variant_id'] ?? 0)][] = (int) $p['id'];
+        }
+
+        $out = [];
+
+        foreach ($invoiceItems as $item) {
+            $key = (int) $item['product_id'] . ':' . (int) ($item['variant_id'] ?? 0);
+
+            if (! empty($pool[$key])) {
+                $out[(int) $item['id']] = array_shift($pool[$key]);
+            }
         }
 
         return $out;
@@ -649,6 +635,26 @@ final class PurchaseOrderService
     }
 
     /**
+     * Quantities to receive on a PO drafted from the delivered note: every line linked to a note line, whatever is still open.
+     *
+     * @param list<array<string, mixed>> $poLines Rows with id, delivery_note_item_id, open.
+     *
+     * @return array<int, string> PO line id => quantity (only > 0).
+     */
+    public static function linkedTake(array $poLines): array
+    {
+        $out = [];
+
+        foreach ($poLines as $line) {
+            if ((int) ($line['delivery_note_item_id'] ?? 0) > 0 && bccomp((string) $line['open'], '0', 3) > 0) {
+                $out[(int) $line['id']] = bcadd((string) $line['open'], '0', 3);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Spread delivered quantities over open PO lines (in the given order), per product / variant.
      *
      * @param array<string, string>      $delivered "productId:variantId" => quantity delivered.
@@ -702,7 +708,7 @@ final class PurchaseOrderService
         $db   = db_connect();
         $note = $db->query('SELECT d.*, i.proposal_id FROM delivery_note d JOIN invoice i ON i.id = d.invoice_id WHERE d.id = ? AND d.deleted_at IS NULL', [$deliveryId])->getRowArray();
 
-        if ($note === null || $note['proposal_id'] === null || $note['delivered_at'] === null || $note['cancelled_at'] !== null) {
+        if ($note === null || $note['delivered_at'] === null || $note['cancelled_at'] !== null) {
             return [];
         }
 
@@ -714,8 +720,14 @@ final class PurchaseOrderService
         }
 
         $out = [];
-        $pos = $this->orders->withDetails()->where('purchase_order.proposal_id', $note['proposal_id'])->where('purchase_order.ship_to', 'CUSTOMER')
+        // POs drafted from this note first (exact lines), then older direct POs of the order matched by product.
+        $pos = $this->orders->withDetails()->where('purchase_order.delivery_note_id', $deliveryId)->where('purchase_order.ship_to', 'CUSTOMER')
             ->whereIn('purchase_order.status', ['SENT', 'PARTIALLY_RECEIVED'])->orderBy('purchase_order.id')->findAll();
+
+        if ($note['proposal_id'] !== null) {
+            $pos = [...$pos, ...$this->orders->withDetails()->where('purchase_order.proposal_id', $note['proposal_id'])->where('purchase_order.delivery_note_id', null)
+                ->where('purchase_order.ship_to', 'CUSTOMER')->whereIn('purchase_order.status', ['SENT', 'PARTIALLY_RECEIVED'])->orderBy('purchase_order.id')->findAll()];
+        }
 
         foreach ($pos as $po) {
             if ($db->table('goods_receipt')->where(['purchase_order_id' => $po['id'], 'delivery_note_id' => $deliveryId, 'deleted_at' => null])->countAllResults() > 0) {
@@ -723,7 +735,7 @@ final class PurchaseOrderService
             }
 
             $lines = array_map(static fn (array $l): array => $l + ['open' => bcsub((string) $l['quantity'], (string) $l['received_qty'], 3)], $this->items->forOrder((int) $po['id']));
-            $take  = self::allocate($delivered, $lines);
+            $take  = (int) ($po['delivery_note_id'] ?? 0) === $deliveryId ? self::linkedTake($lines) : self::allocate($delivered, $lines);
 
             if ($take === []) {
                 continue;
@@ -733,7 +745,7 @@ final class PurchaseOrderService
                 foreach ($lines as $l) {
                     if ((int) $l['id'] === $lineId) {
                         $key             = (int) $l['product_id'] . ':' . (int) ($l['variant_id'] ?? 0);
-                        $delivered[$key] = bcsub($delivered[$key], $qty, 3);
+                        $delivered[$key] = bcsub($delivered[$key] ?? '0', $qty, 3);
                     }
                 }
             }
@@ -873,6 +885,7 @@ final class PurchaseOrderService
 
             if ($base !== null) {
                 $line = ['id' => $id, 'product_id' => (int) $base['product_id'], 'variant_id' => $base['variant_id'], 'proposal_item_id' => $base['proposal_item_id'],
+                    'delivery_note_item_id' => $base['delivery_note_item_id'] ?? null,
                     'unit_code' => $base['unit_code'], 'item_type' => $base['item_type'], 'title' => $base['item_title']];
             } else {
                 $product = $products[(int) $row['product_id'] . ':' . (int) ($row['variant_id'] ?? 0)] ?? null;
@@ -884,6 +897,7 @@ final class PurchaseOrderService
                 }
 
                 $line = ['id' => null, 'product_id' => $product['id'], 'variant_id' => $product['variant_id'], 'proposal_item_id' => (int) ($row['proposal_item_id'] ?? 0) ?: null,
+                    'delivery_note_item_id' => (int) ($row['delivery_note_item_id'] ?? 0) ?: null,
                     'unit_code' => $product['unit_code'], 'item_type' => $product['item_type'], 'title' => $product['title']];
             }
 
@@ -947,7 +961,7 @@ final class PurchaseOrderService
 
         foreach ($lines as $i => $line) {
             $data = ['purchase_order_id' => $poId] + array_intersect_key($line, array_flip([
-                'product_id', 'variant_id', 'proposal_item_id', 'item_title', 'item_description', 'unit_code', 'item_type',
+                'product_id', 'variant_id', 'proposal_item_id', 'delivery_note_item_id', 'item_title', 'item_description', 'unit_code', 'item_type',
                 'quantity', 'unit_price', 'discount_amount', 'tax_rate', 'tax_code', 'price_base',
             ])) + ['tax_amount' => $totals['lines'][$i]['tax_amount'], 'line_total' => $totals['lines'][$i]['line_total']];
 

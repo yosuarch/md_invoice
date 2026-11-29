@@ -12,10 +12,10 @@ class PurchaseOrderItemModel extends BaseModel
     protected $table           = 'purchase_order_item';
     protected array $lowercase = ['item_title'];
     protected $allowedFields   = [
-        'purchase_order_id', 'product_id', 'variant_id', 'proposal_item_id', 'item_title', 'item_description', 'unit_code', 'item_type',
+        'purchase_order_id', 'product_id', 'variant_id', 'proposal_item_id', 'delivery_note_item_id', 'item_title', 'item_description', 'unit_code', 'item_type',
         'quantity', 'unit_price', 'discount_amount', 'tax_rate', 'tax_code', 'price_base', 'tax_amount', 'line_total',
     ];
-    protected array $nullable = ['variant_id', 'proposal_item_id', 'item_description', 'tax_code'];
+    protected array $nullable = ['variant_id', 'proposal_item_id', 'delivery_note_item_id', 'item_description', 'tax_code'];
 
     /**
      * Lines of a PO with the SKU and the quantity received so far.

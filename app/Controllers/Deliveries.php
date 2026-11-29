@@ -71,6 +71,8 @@ class Deliveries extends BaseController
             'flow'      => (new \App\Services\OrderFlow())->forInvoice((int) $note['invoice_id']),
             'canManage' => user_can('deliveries.manage'),
             'dropship'  => user_can('purchases.view') ? (new \App\Services\PurchaseOrderService())->dropshipForDelivery($id) : [],
+            'orders'    => user_can('purchases.view') ? (new \App\Models\PurchaseOrderModel())->withDetails()->where('purchase_order.delivery_note_id', $id)->orderBy('purchase_order.id')->findAll() : [],
+            'vendorQty' => $this->vendorQuantities($id),
             'dropReceipts' => user_can('purchases.view') ? (new \App\Models\GoodsReceiptModel())->select('goods_receipt.*, purchase_order.po_number, purchase_order.id AS po_id')
                 ->join('purchase_order', 'purchase_order.id = goods_receipt.purchase_order_id')->where('goods_receipt.delivery_note_id', $id)->findAll() : [],
         ]);
@@ -123,6 +125,9 @@ class Deliveries extends BaseController
             ],
             'lines'     => $lines,
             'shipments' => $this->shipmentOptions(),
+            'canPurchase' => user_can('purchases.manage'),
+            'sources'   => user_can('purchases.manage') ? $this->sourcesFor($lines) : [],
+            'vendors'   => user_can('purchases.manage') ? (new \App\Models\VendorModel())->activeOptions() : [],
         ]);
     }
 
@@ -141,7 +146,7 @@ class Deliveries extends BaseController
         $lines = $this->request->getPost('lines');
 
         try {
-            $id = $this->service->create($invoiceId, $this->postFields(DeliveryService::FIELDS), is_array($lines) ? $lines : [], $this->userId());
+            $id = $this->service->create($invoiceId, $this->postFields(DeliveryService::FIELDS), is_array($lines) ? $lines : [], $this->userId(), user_can('purchases.manage'));
         } catch (ValidationFailed $e) {
             return $this->backWithErrors($e->errors);
         } catch (RuntimeException $e) {
@@ -150,7 +155,12 @@ class Deliveries extends BaseController
             return $this->failed($e, 'Delivery note create');
         }
 
-        return redirect()->to("deliveries/{$id}")->with('message', lang('Messages.deliveryCreated', [$this->model->find($id)['delivery_number']]));
+        $number = $this->model->find($id)['delivery_number'];
+        $orders = $this->service->createdOrders();
+
+        return redirect()->to("deliveries/{$id}")->with('message', $orders === []
+            ? lang('Messages.deliveryCreated', [$number])
+            : lang('Deliveries.createdWithPos', [$number, count($orders)]));
     }
 
     /**
@@ -309,7 +319,7 @@ class Deliveries extends BaseController
         $this->findOr404($this->model, $id);
 
         try {
-            $this->service->cancel($id, (string) $this->request->getPost('cancel_reason'), $this->userId());
+            $open = $this->service->cancel($id, (string) $this->request->getPost('cancel_reason'), $this->userId());
         } catch (ValidationFailed $e) {
             return redirect()->to("deliveries/{$id}")->with('error', implode(' ', $e->errors));
         } catch (RuntimeException $e) {
@@ -318,7 +328,47 @@ class Deliveries extends BaseController
             return $this->failed($e, 'Delivery note cancel');
         }
 
-        return redirect()->to("deliveries/{$id}")->with('message', lang('Messages.deliveryCancelled'));
+        $redirect = redirect()->to("deliveries/{$id}")->with('message', lang('Messages.deliveryCancelled'));
+
+        return $open === [] ? $redirect : $redirect->with('error', lang('Deliveries.cancelPoNotice', [implode(', ', $open)]));
+    }
+
+    /**
+     * Vendor sources per invoice line for the split selects (PurchaseOrderService::sourcesFor()).
+     *
+     * @param list<array<string, mixed>> $lines Deliverable invoice lines.
+     *
+     * @return array<int, list<array<string, mixed>>> Invoice line id => sources (preferred first).
+     */
+    private function sourcesFor(array $lines): array
+    {
+        $service = new \App\Services\PurchaseOrderService();
+        $out     = [];
+
+        foreach ($lines as $line) {
+            $out[(int) $line['id']] = $service->sourcesFor((int) $line['product_id'], isset($line['variant_id']) ? (int) $line['variant_id'] : null);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Quantities per note line ordered from vendors on non-cancelled POs of this note (the rest is own stock).
+     *
+     * @param int $noteId Delivery note id.
+     *
+     * @return array<int, string> Delivery note line id => quantity.
+     */
+    private function vendorQuantities(int $noteId): array
+    {
+        $out = [];
+
+        foreach (db_connect()->query('SELECT i.delivery_note_item_id, SUM(i.quantity) AS qty FROM purchase_order_item i JOIN purchase_order p ON p.id = i.purchase_order_id'
+            . " WHERE p.delivery_note_id = ? AND p.deleted_at IS NULL AND i.deleted_at IS NULL AND p.status <> 'CANCELLED' AND i.delivery_note_item_id IS NOT NULL GROUP BY i.delivery_note_item_id", [$noteId])->getResultArray() as $r) {
+            $out[(int) $r['delivery_note_item_id']] = (string) $r['qty'];
+        }
+
+        return $out;
     }
 
     /**

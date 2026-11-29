@@ -6,6 +6,8 @@
  * @var array<string, mixed>       $flow      Order tracker (App\Services\OrderFlow).
  * @var bool                       $canManage
  * @var list<array<string, mixed>> $dropship     PurchaseOrderService::dropshipForDelivery() (purchases.view).
+ * @var list<array<string, mixed>> $orders       POs drafted from this note (purchases.view).
+ * @var array<int, string>         $vendorQty    Note line id => quantity on vendor POs (rest = own stock).
  * @var list<array<string, mixed>> $dropReceipts Vendor receipts already recorded from this note.
  */
 
@@ -127,7 +129,12 @@ $eventIcons = [
                         <?php foreach ($items as $i => $item) : ?>
                             <tr>
                                 <td class="ps-3 small text-body-secondary line-no"><?= $i + 1 ?></td>
-                                <td class="line-title"><?= esc(up($item['item_title'])) ?><div class="small text-body-secondary"><?= esc($item['pl_sku'] ?? '') ?></div></td>
+                                <td class="line-title"><?= esc(up($item['item_title'])) ?><div class="small text-body-secondary"><?= esc($item['pl_sku'] ?? '') ?></div>
+                                    <?php if ($orders !== [] && isset($vendorQty[(int) $item['id']])) : ?>
+                                        <?php $own = bcsub((string) $item['quantity'], $vendorQty[(int) $item['id']], 3) ?>
+                                        <div class="small fw-normal"><span class="text-body-secondary"><?= lang('Deliveries.fromVendors') ?>:</span> <?= esc(format_qty($vendorQty[(int) $item['id']])) ?><?php if (bccomp($own, '0', 3) > 0) : ?> · <span class="text-body-secondary"><?= lang('Deliveries.ownStock') ?>:</span> <?= esc(format_qty($own)) ?><?php endif ?></div>
+                                    <?php endif ?>
+                                </td>
                                 <td class="text-end small text-nowrap"><?= esc(format_qty($item['invoiced_quantity'])) ?> <?= esc($item['unit_code']) ?></td>
                                 <td class="text-end text-nowrap pe-3 fw-semibold"><?= esc(format_qty($item['quantity'])) ?> <?= esc($item['unit_code']) ?></td>
                             </tr>
@@ -136,6 +143,22 @@ $eventIcons = [
                 </table>
             </div>
         </div>
+        <?php if ($orders !== []) : ?>
+            <?php
+            $drafts     = array_filter($orders, static fn (array $po): bool => $po['status'] === 'DRAFT');
+            $notAtStore = array_filter($orders, static fn (array $po): bool => $po['ship_to'] === 'STORE' && in_array($po['status'], ['DRAFT', 'SENT', 'PARTIALLY_RECEIVED'], true));
+            ?>
+            <div class="card shadow-sm mb-3" id="sources">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-cart-check me-1"></i><?= lang('Deliveries.sourcesCard') ?> <span class="badge bg-light text-body-secondary border fw-normal"><?= lang('Purchases.internal') ?></span></div>
+                <?php if ($drafts !== [] || ($notAtStore !== [] && $preparing)) : ?>
+                    <div class="card-body small py-2">
+                        <?php if ($drafts !== []) : ?><div class="text-body-secondary"><i class="bi bi-info-circle me-1"></i><?= lang('Deliveries.sendOrders') ?></div><?php endif ?>
+                        <?php if ($notAtStore !== [] && $preparing) : ?><div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1"></i><?= lang('Deliveries.storeNotReceived') ?></div><?php endif ?>
+                    </div>
+                <?php endif ?>
+                <?= view('purchase_orders/_table', ['orders' => $orders, 'showVendor' => true], ['saveData' => false]) ?>
+            </div>
+        <?php endif ?>
         <?php if ($dropship !== [] || $dropReceipts !== []) : ?>
             <div class="card shadow-sm mb-3 border-info">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-truck me-1"></i><?= lang('Purchases.dropshipTitle') ?> <span class="badge bg-light text-body-secondary border fw-normal"><?= lang('Purchases.internal') ?></span></div>

@@ -60,4 +60,5 @@ return [
     'dropshipReceipt' => 'Pemasok mengirim langsung ke sekolah: catat penerimaan PO dari surat jalan ini.',
     'taskHigh' => 'Prioritas tinggi.',
     'productActive' => 'Hanya produk aktif yang dapat dipilih di penawaran, invoice dan PO. Periksa harganya sebelum mengaktifkan produk katalog.',
+    'deliverySplit' => 'Stok sendiri: tanpa PO. Pemasok: draf PO dibuat untuk pengiriman ini saat surat jalan disimpan.',
 ];

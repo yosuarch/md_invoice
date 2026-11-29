@@ -36,4 +36,5 @@ return [
     'inclShort' => 'termasuk pajak {0}',
     'belowMin' => 'Di bawah harga minimum {0}: perlu persetujuan manajemen',
     'stagesTotal' => 'Total {0} %',
+    'splitTotal' => 'Total {0} · {1}',
 ];

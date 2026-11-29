@@ -709,3 +709,14 @@ button[data-tip], a[data-tip], .btn[data-tip] { cursor: pointer; }
     }
     .form-actions > .btn { flex: 1 1 auto; }
 }
+
+/* Delivery note form: vendor split rows (deliveries/_split_row) */
+.split-col { min-width: 30rem; }
+.split-row .split-qty { width: 9.5rem; flex: 0 0 auto; }
+.split-row .split-source { flex: 1 1 14rem; min-width: 0; }
+.split-row .split-ship { flex: 0 1 11rem; min-width: 0; }
+@media (max-width: 767.98px) {
+    .split-col { min-width: 0; }
+    .split-row .split-qty { flex: 1 1 auto; width: auto; }
+    .split-row .split-source, .split-row .split-ship { flex: 1 1 100%; font-size: 1rem; }
+}

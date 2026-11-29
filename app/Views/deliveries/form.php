@@ -6,6 +6,9 @@
  * @var array<string, mixed>       $note      Stored note (with id) or defaults on create.
  * @var list<array<string, mixed>> $lines     Create: deliverable lines (remaining); edit: the note's lines.
  * @var list<array<string, mixed>> $shipments Shipment rows (id, code, name).
+ * @var bool                       $canPurchase Create: vendor splits allowed (purchases.manage).
+ * @var array<int, list<array<string, mixed>>> $sources Create: vendor sources per invoice line.
+ * @var array<int, string>         $vendors   Create: active vendors.
  */
 
 use App\Models\InvoiceModel;
@@ -21,6 +24,9 @@ $old      = is_array($old) ? $old : [];
 $errors   = form_errors();
 $lineErrs = array_filter($errors, static fn ($k) => str_starts_with((string) $k, 'lines'), ARRAY_FILTER_USE_KEY);
 $current  = form_value('shipment_id', $note);
+$canPurchase ??= false;
+$sources     ??= [];
+$vendors     ??= [];
 ?>
 <?= $this->extend('layouts/app_layout') ?>
 
@@ -99,7 +105,7 @@ $current  = form_value('shipment_id', $note);
                         <th class="text-end"><?= lang('Invoices.invoiced') ?></th>
                         <?php if (! $isEdit) : ?>
                             <th class="text-end"><?= lang('Deliveries.alreadyShipped') ?></th>
-                            <th class="text-end pe-3" style="width: 170px"><?= lang('Deliveries.shipNow') ?></th>
+                            <th class="pe-3 split-col"><?= lang('Deliveries.shipNow') ?><?php if ($canPurchase) : ?> · <?= lang('Deliveries.source') ?><?php endif ?></th>
                         <?php else : ?>
                             <th class="text-end pe-3"><?= lang('Deliveries.shippedWithNote') ?></th>
                         <?php endif ?>
@@ -117,7 +123,11 @@ $current  = form_value('shipment_id', $note);
                             <?php
                             $lid  = (int) $line['id'];
                             $done = bccomp((string) $line['remaining'], '0', 3) <= 0;
-                            $val  = $old[$lid]['quantity'] ?? ($done ? '' : rtrim(rtrim((string) $line['remaining'], '0'), '.'));
+                            $max  = rtrim(rtrim((string) $line['remaining'], '0'), '.');
+                            $src  = $sources[$lid] ?? [];
+                            $rows = isset($old[$lid]['splits']) && is_array($old[$lid]['splits']) ? array_values($old[$lid]['splits'])
+                                : [['quantity' => $done ? '' : $max, 'source' => $canPurchase && $src !== [] ? (string) $src[0]['vendor_id'] : 'stock', 'ship' => 'CUSTOMER']];
+                            $part = ['lid' => $lid, 'unit' => (string) $line['unit_code'], 'canPurchase' => $canPurchase, 'sources' => $src, 'vendors' => $vendors];
                             ?>
                             <tr class="<?= isset($errors['lines.' . $lid]) ? 'table-danger' : '' ?>">
                                 <td class="ps-3"><?= esc(up($line['item_title'])) ?><div class="small text-body-secondary"><?= esc($line['pl_sku'] ?? '') ?></div></td>
@@ -127,12 +137,18 @@ $current  = form_value('shipment_id', $note);
                                     <?php if ($done) : ?>
                                         <div class="text-end small text-success"><i class="bi bi-check2 me-1"></i><?= lang('Deliveries.allShipped') ?></div>
                                     <?php else : ?>
-                                        <div class="input-group input-group-sm">
-                                            <input type="number" class="form-control text-end" name="lines[<?= $lid ?>][quantity]" min="0" max="<?= esc((string) $line['remaining'], 'attr') ?>" step="any"
-                                                   value="<?= esc((string) $val) ?>" aria-label="<?= esc(lang('Deliveries.qtyToShip'), 'attr') ?>">
-                                            <span class="input-group-text"><?= esc($line['unit_code']) ?></span>
+                                        <div data-splits data-remaining="<?= esc($max, 'attr') ?>">
+                                            <div data-split-rows>
+                                                <?php foreach ($rows as $n => $row) : ?><?= view('deliveries/_split_row', $part + ['n' => $n, 'split' => is_array($row) ? $row : []], ['saveData' => false]) ?><?php endforeach ?>
+                                            </div>
+                                            <?php if ($canPurchase) : ?>
+                                                <template data-split-template><?= view('deliveries/_split_row', $part + ['n' => '__N__', 'split' => ['quantity' => '', 'source' => 'stock', 'ship' => 'CUSTOMER']], ['saveData' => false]) ?></template>
+                                            <?php endif ?>
+                                            <div class="d-flex flex-wrap justify-content-between gap-2 small">
+                                                <?php if ($canPurchase) : ?><button type="button" class="btn btn-link btn-sm p-0" data-split-add><i class="bi bi-plus-lg me-1"></i><?= lang('Deliveries.addSplit') ?></button><?php endif ?>
+                                                <span class="text-body-secondary ms-auto" data-split-total data-max-label="<?= esc(lang('Deliveries.max', [format_qty($line['remaining'])]), 'attr') ?>"><?= esc(lang('Deliveries.max', [format_qty($line['remaining'])])) ?></span>
+                                            </div>
                                         </div>
-                                        <div class="small text-body-secondary text-end"><?= esc(lang('Deliveries.max', [format_qty($line['remaining'])])) ?></div>
                                     <?php endif ?>
                                 </td>
                             </tr>
@@ -145,7 +161,7 @@ $current  = form_value('shipment_id', $note);
             </table>
         </div>
         <?php if (! $isEdit) : ?>
-            <div class="card-footer bg-white small text-body-secondary"><?= lang('Deliveries.goodsFooter') ?></div>
+            <div class="card-footer bg-white small text-body-secondary"><?= lang('Deliveries.goodsFooter') ?><?php if ($canPurchase) : ?> <?= lang('Deliveries.splitFooter') ?><?php endif ?></div>
         <?php endif ?>
     </div>
 

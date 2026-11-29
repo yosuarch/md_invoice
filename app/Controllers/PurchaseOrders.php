@@ -255,52 +255,6 @@ class PurchaseOrders extends BaseController
     }
 
     /**
-     * Picker: which goods lines of an approved proposal to order from which vendor.
-     *
-     * @param int $proposalId Proposal id.
-     *
-     * @return string
-     */
-    public function fromProposal(int $proposalId): string
-    {
-        $this->guardProposal($proposalId);
-        $proposal = (new ProposalModel())->withDetails()->find($proposalId) ?? throw PageNotFoundException::forPageNotFound();
-
-        return view('purchase_orders/from_proposal', [
-            'proposal' => $proposal,
-            'lines'    => $this->service->openToOrder($proposalId),
-            'vendors'  => (new VendorModel())->activeOptions(),
-        ]);
-    }
-
-    /**
-     * Create the drafts from the picker (vendor[proposal line id] = vendor id | stock, ship[line id] = STORE | CUSTOMER).
-     *
-     * @param int $proposalId Proposal id.
-     *
-     * @return RedirectResponse
-     */
-    public function createFromProposal(int $proposalId): RedirectResponse
-    {
-        $this->guardProposal($proposalId);
-        $vendors = $this->request->getPost('vendor');
-        $ship    = $this->request->getPost('ship');
-
-        try {
-            $ids = $this->service->createFromProposal($proposalId, is_array($vendors) ? $vendors : [], is_array($ship) ? $ship : [], $this->userId());
-        } catch (ValidationFailed $e) {
-            return redirect()->back()->with('error', implode(' ', $e->errors));
-        } catch (RuntimeException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
-        } catch (Throwable $e) {
-            return $this->failed($e, 'Purchase orders from proposal');
-        }
-
-        return redirect()->to(count($ids) === 1 ? 'purchase-orders/' . $ids[0] : 'purchase-orders?q=' . rawurlencode((string) ((new ProposalModel())->find($proposalId)['cpl_id'] ?? '')))
-            ->with('message', lang('Purchases.createdFromProposal', [count($ids)]));
-    }
-
-    /**
      * Render the draft form.
      *
      * @param array<string, mixed>       $po    PO (or defaults).

@@ -37,4 +37,5 @@ return [
     'inclShort' => 'incl. tax {0}',
     'belowMin' => 'Below the minimum price {0}: needs management approval',
     'stagesTotal' => 'Total {0} %',
+    'splitTotal' => 'Total {0} · {1}',
 ];

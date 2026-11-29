@@ -141,8 +141,6 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     });
     $routes->post('purchase-orders/(:num)/receive', 'PurchaseOrders::receive/$1', ['filter' => 'permission:purchases.receive']);
     $routes->post('deliveries/(:num)/vendor-receipt', 'Deliveries::vendorReceipt/$1', ['filter' => 'permission:purchases.receive']);
-    $routes->get('proposals/(:num)/purchase', 'PurchaseOrders::fromProposal/$1', ['filter' => 'permission:purchases.manage']);
-    $routes->post('proposals/(:num)/purchase', 'PurchaseOrders::createFromProposal/$1', ['filter' => 'permission:purchases.manage']);
 
     // ---- Contracts (framework / project with a budget ceiling; proposals are its call-off orders) ----
     $routes->group('contracts', ['filter' => 'permission:contracts.view'], static function (RouteCollection $routes): void {

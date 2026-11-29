@@ -1,11 +1,12 @@
 <h2 id="vendors">Pemasok</h2>
 <p>Data pemasok: NPWP, status PKP (hanya pemasok PKP mengenakan PPN), alamat, WhatsApp, rekening bank, syarat pembayaran. Unggah penawaran harga dan daftar harga pemasok di kartu berkasnya. Halaman pemasok menampilkan kartu kinerja.</p>
 
-<h2 id="from-proposal">Pesan ke pemasok dari penawaran</h2>
+<h2 id="from-delivery">Pesan ke pemasok untuk pesanan sekolah</h2>
 <ol>
-    <li>Di penawaran yang disetujui: <strong>Pesan ke pemasok</strong>.</li>
-    <li>Per baris pilih <strong>sumber</strong> (stok sendiri, atau pemasok dengan harga dan waktu kirimnya) dan <strong>pengiriman</strong> (ke toko, atau langsung ke sekolah).</li>
-    <li>Draf PO dibuat per pemasok dan pengiriman. Bila pemasok punya satu kontrak aktif, PO terhubung otomatis dan memakai harga sepakatnya.</li>
+    <li>Di invoice yang sudah terbit: <strong>Buat surat jalan</strong>.</li>
+    <li>Per baris, <strong>bagi</strong> jumlahnya ke sumbernya: stok sendiri, atau pemasok (dengan harga dan waktu kirim), dan pilih tujuan kirim pemasok (langsung ke sekolah, atau ke toko kita).</li>
+    <li>Saat surat jalan disimpan, satu draf PO dibuat per pemasok dan tujuan kirim, terhubung ke surat jalan. Bila pemasok punya satu kontrak aktif, PO memakai harga sepakatnya.</li>
+    <li>Periksa harga di setiap draf lalu <strong>Kirim</strong> (WhatsApp). Halaman surat jalan menampilkan PO-nya.</li>
 </ol>
 
 <h2 id="po">Purchase order</h2>

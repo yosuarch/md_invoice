@@ -60,4 +60,5 @@ return [
     'dropshipReceipt' => 'The vendor delivered straight to the school: record the PO receipt from this delivery note.',
     'taskHigh' => 'High priority.',
     'productActive' => 'Only active products can be chosen on proposals, invoices and POs. Check the price before activating a catalogue product.',
+    'deliverySplit' => 'Own stock: no purchase order. A vendor: a draft purchase order is created for this delivery when the note is saved.',
 ];

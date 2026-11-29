@@ -10,15 +10,10 @@ if ($orders === null && $margin === null) {
     return;
 }
 
-$pid      = (int) $proposal['id'];
-$approved = $proposal['status_code'] === \App\Services\ProposalWorkflow::STORE_APPROVE;
 ?>
 <div class="card shadow-sm mb-3" id="purchasing">
     <div class="card-header bg-white fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center">
         <span><i class="bi bi-cart-check me-1"></i><?= lang('Purchases.cardTitle') ?> <span class="badge bg-secondary-subtle text-secondary-emphasis border fw-normal"><?= lang('Purchases.internal') ?></span></span>
-        <?php if ($approved && user_can('purchases.manage')) : ?>
-            <a href="<?= site_url("proposals/{$pid}/purchase") ?>" class="btn btn-sm btn-primary"><i class="bi bi-cart-plus me-1"></i><?= lang('Purchases.orderFromVendors') ?></a>
-        <?php endif ?>
     </div>
     <?php if ($margin !== null && $margin['lines'] !== []) : ?>
         <div class="card-body pb-2">
@@ -35,5 +30,6 @@ $approved = $proposal['status_code'] === \App\Services\ProposalWorkflow::STORE_A
     <?php endif ?>
     <?php if ($orders !== null) : ?>
         <?= view('purchase_orders/_table', ['orders' => $orders]) ?>
+        <div class="card-footer bg-white small text-body-secondary"><i class="bi bi-info-circle me-1"></i><?= lang('Purchases.fromDeliveryHint') ?></div>
     <?php endif ?>
 </div>
