@@ -3,6 +3,7 @@
  * @var array<string, mixed>                  $invoice      With customer_name, status_code, payment_term_code, rep_name, funding_source_name, proposal_number.
  * @var list<array<string, mixed>>            $items
  * @var list<array<string, mixed>>            $withholding  Stored rows (issued, with 'withheld') or a preview (draft).
+ * @var array<string, mixed>                  $wh           InvoiceModel::withholdingSummary(): total and net for display.
  * @var list<array<string, mixed>>            $payments
  * @var array<int, list<array<string, mixed>>> $paymentTaxes Withheld taxes per payment id.
  * @var list<array<string, mixed>>            $creditNotes
@@ -23,7 +24,6 @@ use App\Models\CustomerModel;
 use App\Models\InvoiceModel;
 use App\Models\InvoiceWithholdingModel;
 use App\Services\InvoiceWorkflow;
-use App\Services\WithholdingCalculator;
 
 $iid        = (int) $invoice['id'];
 $status     = $invoice['status_code'];
@@ -36,9 +36,9 @@ $balance    = InvoiceModel::balance($invoice);
 $refundable = InvoiceModel::refundable($invoice);
 $toReclaim  = InvoiceModel::taxToReclaim($invoice);
 $pastDue    = InvoiceModel::isPastDue($invoice);
-$whTotal  = $isDraft ? WithholdingCalculator::total($withholding) : (string) $invoice['withholding_total'];
-$netTotal = bcsub((string) $invoice['grand_total'], $whTotal, 2);
-$settled  = bccomp(bcadd(bcadd((string) $invoice['amount_paid'], (string) $invoice['withheld_total'], 2), (string) $invoice['credit_total'], 2), '0', 2) > 0;
+$whTotal  = $wh['total'];
+$netTotal = $wh['net'];
+$settled  = bccomp(InvoiceModel::settledAmount($invoice), '0', 2) > 0;
 $userName = static fn ($u): string => $u !== null ? (string) ($u->full_name ? up($u->full_name) : $u->username) : '-';
 $rowUser  = static fn (array $r): string => (string) (($r['full_name'] ?? '') ? up($r['full_name']) : (($r['username'] ?? '') ?: '-'));
 $revUser  = static fn (array $r): string => (string) (($r['reversed_full_name'] ?? '') ? up($r['reversed_full_name']) : ($r['reversed_username'] ?? '-'));

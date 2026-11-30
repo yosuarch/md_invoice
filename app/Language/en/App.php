@@ -67,6 +67,7 @@ return [
     'noTax'       => 'no tax',
     'lineTotal'   => 'Line total',
     'subtotal'    => 'Subtotal',
+    'dppOther'    => 'DPP nilai lain',
     'grandTotal'  => 'Grand total',
     'goods'       => 'Goods',
     'service'     => 'Service',
@@ -92,4 +93,7 @@ return [
     'last' => 'Last',
     'pickAddress' => 'Use a saved address…',
     'storeAddress' => 'Our store',
+    'taxFormulaShort' => 'formula',
+    'whEstimate' => 'Estimate',
+    'whEstimateNote' => 'Estimate from the tax rules in Settings (school status, funding source, amounts), to be confirmed by a tax adviser. The invoice stores the expected amounts when it is issued; what the treasurer actually withholds is recorded with each payment.',
 ];

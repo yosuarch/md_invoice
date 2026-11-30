@@ -75,7 +75,7 @@ $options = static function (array $options, string $field) use ($invoice): strin
                 </div>
                 <div class="col-12 col-md-6">
                     <label for="funding_source_id" class="form-label"><?= lang('Proposals.fundingSource') ?></label>
-                    <select class="form-select<?= invalid('funding_source_id') ?>" id="funding_source_id" name="funding_source_id">
+                    <select class="form-select<?= invalid('funding_source_id') ?>" id="funding_source_id" name="funding_source_id" data-calc-extra>
                         <option value=""><?= lang('Invoices.notKnown') ?></option>
                         <?= $options($funding, 'funding_source_id') ?>
                     </select>
@@ -162,7 +162,8 @@ $options = static function (array $options, string $field) use ($invoice): strin
             </div>
         <?php endif ?>
         <div class="table-responsive">
-            <table class="table align-middle mb-0 item-table" id="item-table">
+            <input type="hidden" name="wh_customer" value="<?= (int) $invoice['customer_id'] ?>" data-calc-extra data-calc-name="customer_id">
+            <table class="table align-middle mb-0 item-table" id="item-table" data-calc-url="<?= site_url('api/calc/lines') ?>" data-convert-url="<?= site_url('api/calc/convert') ?>">
                 <thead class="table-light small">
                     <tr>
                         <th style="width: 2.5rem">#</th>
@@ -185,9 +186,12 @@ $options = static function (array $options, string $field) use ($invoice): strin
                 <tfoot class="border-top">
                     <tr><td colspan="7" class="text-end text-body-secondary small border-0 pb-0"><?= lang('App.subtotal') ?></td><td class="text-end text-nowrap border-0 pb-0" data-total="subtotal">Rp 0,00</td><td class="border-0"></td></tr>
                     <tr><td colspan="7" class="text-end text-body-secondary small border-0 py-0"><?= lang('Proposals.inclDiscounts') ?></td><td class="text-end text-nowrap small text-body-secondary border-0 py-0" data-total="discount_total">Rp 0,00</td><td class="border-0"></td></tr>
-                    <tr><td colspan="7" class="text-end text-body-secondary small border-0 py-0"><?= lang('Proposals.taxPpn') ?></td><td class="text-end text-nowrap border-0 py-0" data-total="tax_total">Rp 0,00</td><td class="border-0"></td></tr>
+                    <tr data-total-row="dpp_total" hidden><td colspan="7" class="text-end text-body-secondary small border-0 py-0"><?= lang('App.dppOther') ?></td><td class="text-end text-nowrap small text-body-secondary border-0 py-0" data-total="dpp_total"></td><td class="border-0"></td></tr>
+                    <tr><td colspan="7" class="text-end text-body-secondary small border-0 py-0"><span data-tax-label><?= lang('Proposals.taxPpn') ?></span></td><td class="text-end text-nowrap border-0 py-0" data-total="tax_total">Rp 0,00</td><td class="border-0"></td></tr>
                     <tr><td colspan="7" class="text-end text-body-secondary small border-0 pt-0"><?= lang('Invoices.shipping') ?></td><td class="text-end text-nowrap border-0 pt-0" data-total="shipping_cost">Rp 0,00</td><td class="border-0"></td></tr>
                     <tr class="table-light"><td colspan="7" class="text-end fw-semibold"><?= lang('App.grandTotal') ?></td><td class="text-end text-nowrap fw-bold fs-6" data-total="grand_total">Rp 0,00</td><td></td></tr>
+                    <tr data-wh hidden><td colspan="7" class="text-end text-body-secondary small border-0 pb-0"><?= lang('Invoices.expectedWithholding') ?> <span class="badge bg-secondary-subtle text-secondary-emphasis border" <?= tip('withholding') ?>><?= lang('App.whEstimate') ?></span><div data-wh-list></div></td><td class="text-end text-nowrap border-0 pb-0 align-bottom" data-wh-total></td><td class="border-0"></td></tr>
+                    <tr data-wh hidden><td colspan="7" class="text-end fw-semibold border-0"><?= lang('Invoices.expectedNet') ?></td><td class="text-end text-nowrap fw-semibold border-0" data-wh-net></td><td class="border-0"></td></tr>
                 </tfoot>
             </table>
         </div>

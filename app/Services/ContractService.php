@@ -287,9 +287,46 @@ final class ContractService
                 'id' => $id, 'contract_number' => $number, 'status' => 'APPROVED', 'contract_date' => $contract['contract_date'] ?: date('Y-m-d'),
                 'activated_by' => $userId,
             ]);
+            $this->signTask($contract, $number);
 
             return $number;
         });
+    }
+
+    /**
+     * Task for the contract's owner (sales rep's account, else the creator) after approval: print, have it signed
+     * and upload the signed scan (the upload activates the contract). Due in 7 days; completed with the contract
+     * or by hand.
+     *
+     * @param array<string, mixed> $contract Contract row (before approval).
+     * @param string               $number   New contract number.
+     *
+     * @return void
+     */
+    private function signTask(array $contract, string $number): void
+    {
+        $owner = 0;
+
+        if (! empty($contract['sales_rep_id'])) {
+            $owner = (int) ((new \App\Models\SalesRepModel())->find((int) $contract['sales_rep_id'])['user_id'] ?? 0);
+        }
+
+        $owner = $owner ?: (int) ($contract['created_by'] ?? 0);
+
+        if ($owner === 0) {
+            return;
+        }
+
+        (new \App\Models\ActivityModel())->insert([
+            'customer_id'   => $contract['party_type'] === 'CUSTOMER' ? $contract['customer_id'] : null,
+            'contract_id'   => $contract['id'],
+            'activity_type' => 'TASK',
+            'priority'      => 'HIGH',
+            'subject'       => mb_substr(lang('Contracts.signTask', [$number, up((string) $contract['title'])], 'id'), 0, 200),
+            'due_on'        => date('Y-m-d', strtotime('+7 days')),
+            'assigned_to'   => $owner,
+            'created_by'    => $owner,
+        ]);
     }
 
     /**
@@ -324,6 +361,17 @@ final class ContractService
             }
 
             $this->contracts->update($id, $update);
+
+            // The "have it signed" task of the approval is done now.
+            $task = (new \App\Models\ActivityModel())->where(['contract_id' => $id, 'activity_type' => 'TASK', 'done_at' => null])
+                ->where('subject', mb_substr(lang('Contracts.signTask', [$contract['contract_number'], up((string) $contract['title'])], 'id'), 0, 200))->first();
+
+            if ($task !== null) {
+                (new \App\Models\ActivityModel())->update((int) $task['id'], [
+                    'id' => (int) $task['id'], 'done_at' => date('Y-m-d H:i:s'),
+                    'outcome' => lang($reason === null ? 'Contracts.signTaskDone' : 'Contracts.signTaskDoneNoScan', [], 'id'),
+                ]);
+            }
 
             if (! empty($contract['created_by']) && (int) $contract['created_by'] !== $userId) {
                 (new NotificationService())->notifyUser((int) $contract['created_by'], 'contractActivated', [$contract['contract_number'], up((string) $contract['title'])], 'contracts/' . $id);
@@ -721,7 +769,7 @@ final class ContractService
      * @param int      $id      Contract id.
      * @param int|null $exclude Proposal left out of approved / negotiating (the one being checked).
      *
-     * @return array{ceiling: string, approved: string, negotiating: string, reserved: string, invoiced: string, paid: string, remaining: string, percent: float}
+     * @return array{ceiling: string, approved: string, negotiating: string, reserved: string, invoiced: string, paid: string, remaining: string, percent: float, bar_approved: float, bar_negotiating: float}
      */
     public function usage(int $id, ?int $exclude = null): array
     {
@@ -754,7 +802,7 @@ final class ContractService
         )->getRowArray();
         $reserved = bcadd($approved, $negotiating, 2);
 
-        return [
+        return self::withBars([
             'ceiling'     => $ceiling,
             'approved'    => bcadd($approved, '0', 2),
             'negotiating' => bcadd($negotiating, '0', 2),
@@ -763,7 +811,7 @@ final class ContractService
             'paid'        => bcadd((string) ($inv['paid'] ?? '0'), '0', 2),
             'remaining'   => $ceiling === null ? null : bcsub($ceiling, $reserved, 2),
             'percent'     => $ceiling !== null && bccomp($ceiling, '0', 2) > 0 ? round((float) bcdiv(bcmul($reserved, '100', 4), $ceiling, 4), 1) : 0.0,
-        ];
+        ]);
     }
 
     /**
@@ -791,12 +839,33 @@ final class ContractService
         $drafts   = $sum(['DRAFT']);
         $received = $sum(['RECEIVED']);
 
-        return [
+        return self::withBars([
             'ceiling' => $ceiling, 'approved' => $ordered, 'negotiating' => $drafts, 'reserved' => $ordered,
             'invoiced' => $received, 'paid' => '0.00',
             'remaining' => $ceiling === null ? null : bcsub($ceiling, $ordered, 2),
             'percent' => $ceiling !== null && bccomp($ceiling, '0', 2) > 0 ? round((float) bcdiv(bcmul($ordered, '100', 4), $ceiling, 4), 1) : 0.0,
-        ];
+        ]);
+    }
+
+    /**
+     * Add the widths of the value bar (pure): bar_approved / bar_negotiating = share of the value in percent
+     * (1 decimal, together at most 100).
+     *
+     * @param array<string, mixed> $usage usage() values.
+     *
+     * @return array<string, mixed>
+     */
+    public static function withBars(array $usage): array
+    {
+        $ceiling = $usage['ceiling'];
+        $share   = static fn (string $v): float => $ceiling !== null && bccomp((string) $ceiling, '0', 2) > 0
+            ? min(100.0, round((float) bcdiv(bcmul($v, '100', 6), (string) $ceiling, 6), 1))
+            : 0.0;
+
+        $usage['bar_approved']    = $share((string) $usage['approved']);
+        $usage['bar_negotiating'] = min($share((string) $usage['negotiating']), 100.0 - $usage['bar_approved']);
+
+        return $usage;
     }
 
     /**

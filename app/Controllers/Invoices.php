@@ -100,6 +100,7 @@ class Invoices extends BaseController
             'invoice'      => $invoice,
             'items'        => $items,
             'withholding'  => $withholding,
+            'wh'           => InvoiceModel::withholdingSummary($invoice, $withholding),
             'payments'     => (new PaymentModel())->forInvoice($id),
             'paymentTaxes' => (new PaymentWithholdingModel())->forInvoiceByPayment($id),
             'creditNotes'  => (new CreditNoteModel())->withDetails()->where('credit_note.invoice_id', $id)->findAll(),
@@ -172,7 +173,7 @@ class Invoices extends BaseController
             'invoice'  => $invoice,
             'addressOptions' => (new \App\Models\CustomerAddressModel())->pickerOptions((int) $invoice['customer_id']),
             'items'    => is_array($oldItems) ? array_values($oldItems) : array_map(self::formItem(...), $items),
-            'taxes'    => \App\Services\LineTax::options(),
+            'taxes'    => \App\Services\LineTax::choices(),
             'terms'    => array_map(
                 static fn (array $t): string => $t['code'] . ' (' . $t['due_days'] . ' days)',
                 array_column((new PaymentTermModel())->orderBy('due_days')->findAll(), null, 'id'),
@@ -309,10 +310,14 @@ class Invoices extends BaseController
             'unit_code'       => $item['unit_code'],
             'item_type'       => $item['item_type'],
             'quantity'        => $item['quantity'],
-            'unit_price'      => decimal_input($incl ? ($item['unit_price_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['unit_price'], $item['tax_rate'])) : $item['unit_price']),
-            'discount_amount' => decimal_input($incl ? ($item['discount_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['discount_amount'], $item['tax_rate'])) : $item['discount_amount']),
+            'unit_price'      => decimal_input($incl ? ($item['unit_price_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['unit_price'], $item['tax_rate'], null, $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null)) : $item['unit_price']),
+            'discount_amount' => decimal_input($incl ? ($item['discount_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['discount_amount'], $item['tax_rate'], null, $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null)) : $item['discount_amount']),
             'tax_rate'        => $item['tax_rate'],
             'tax_code'        => $item['tax_code'] ?? '',
+            'tax_label'       => $item['tax_code'] !== null ? \App\Models\TaxRateModel::label((string) $item['tax_code'], (string) $item['tax_rate'], $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null) : '',
+            'dpp_num'         => $item['dpp_num'] ?? '',
+            'dpp_den'         => $item['dpp_den'] ?? '',
+            'tax_formula'     => $item['tax_formula'] ?? '',
             'price_base'      => $incl ? 'INCL' : 'EXCL',
         ];
     }

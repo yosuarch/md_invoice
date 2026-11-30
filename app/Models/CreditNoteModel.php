@@ -23,7 +23,7 @@ class CreditNoteModel extends BaseModel
     ];
 
     protected $table         = 'credit_note';
-    protected $allowedFields = ['credit_note_number', 'invoice_id', 'issue_date', 'reason_type', 'reason', 'subtotal', 'tax_total', 'shipping_amount', 'grand_total', 'created_by'];
+    protected $allowedFields = ['credit_note_number', 'invoice_id', 'issue_date', 'reason_type', 'reason', 'subtotal', 'dpp_total', 'tax_total', 'shipping_amount', 'grand_total', 'created_by'];
 
     protected $validationRules = [
         'reason' => 'required|max_length[2000]',

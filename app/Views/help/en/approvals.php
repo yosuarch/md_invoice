@@ -19,4 +19,4 @@
 <?php endif ?>
 
 <h2 id="deletions">Deletion with approval</h2>
-<p>Only data not in use (schools, contacts, products, vendors) and drafts without a number can be deleted. The app administrator <strong>requests</strong> the deletion with a reason; another user with approval rights <strong>approves or rejects</strong> it (four eyes). Deleted records go to the <strong>Trash</strong> and can be restored.</p>
+<p>Only data not in use (schools, contacts, products, vendors) and drafts without a number can be deleted. A proposal draft that was never sent (no number yet) is simply <strong>discarded</strong> by its creator. Everything else: the app administrator <strong>requests</strong> the deletion with a reason; another user with approval rights <strong>approves or rejects</strong> it (four eyes). Deleted records go to the <strong>Trash</strong> and can be restored.</p>

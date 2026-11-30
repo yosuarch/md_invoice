@@ -193,7 +193,7 @@ if ($canManage) {
                     <?php foreach ($proposals as $p) : ?>
                         <a href="<?= site_url('proposals/' . $p['id']) ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">
                             <div class="text-truncate">
-                                <span class="font-monospace small fw-semibold"><?= esc($p['cpl_id']) ?></span>
+                                <span class="font-monospace small fw-semibold"><?= esc(\App\Models\ProposalModel::displayNumber($p)) ?></span>
                                 <span class="small ms-1"><?= esc(up($p['cpl_proposal_title'])) ?></span>
                             </div>
                             <div class="text-nowrap small">

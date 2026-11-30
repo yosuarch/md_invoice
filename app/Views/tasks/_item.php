@@ -37,7 +37,7 @@ $byOther  = (int) ($t['created_by'] ?? 0) !== (int) ($t['assigned_to'] ?? 0);
             </div>
             <div class="small text-body-secondary">
                 <?php if ($t['customer_id']) : ?><a href="<?= site_url('customers/' . $t['customer_id']) ?>" class="text-reset"><i class="bi bi-building me-1"></i><?= esc(up((string) $t['customer_name'])) ?></a><?php else : ?><i class="bi bi-person-check me-1"></i><?= esc(lang('Tasks.personal')) ?><?php endif ?>
-                <?php if ($t['proposal_id']) : ?> · <a href="<?= site_url('proposals/' . $t['proposal_id']) ?>" class="text-reset font-monospace"><?= esc($t['proposal_number']) ?></a><?php endif ?>
+                <?php if ($t['proposal_id']) : ?> · <a href="<?= site_url('proposals/' . $t['proposal_id']) ?>" class="text-reset font-monospace"><?= esc(\App\Models\ProposalModel::displayNumber(['cpl_id' => $t['proposal_number'], 'id' => $t['proposal_id']])) ?></a><?php endif ?>
                 <?php if ($t['invoice_id']) : ?> · <a href="<?= site_url('invoices/' . $t['invoice_id']) ?>" class="text-reset font-monospace"><?= esc($t['invoice_number']) ?></a><?php endif ?>
                 · <?= esc(lang('Activities.for', [$name($t['assignee_name'], $t['assignee_username'])])) ?>
                 <?php if ($byOther) : ?> · <?= esc(lang('Tasks.assignedBy', [$name($t['creator_name'], $t['creator_username'])])) ?><?php endif ?>

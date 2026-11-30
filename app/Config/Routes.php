@@ -202,6 +202,8 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
         $routes->post('/', 'Proposals::create');
         $routes->get('(:num)/edit', 'Proposals::edit/$1');
         $routes->post('(:num)', 'Proposals::update/$1');
+        // Never-sent draft without a number: discarded at once (in the trash, app_admin restores).
+        $routes->post('(:num)/discard', 'Proposals::discard/$1');
     });
 
     // ---- Invoices ----
@@ -293,6 +295,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     // ---- Agreement (Surat Perintah Kerja) from an approved proposal ----
     $routes->get('proposals/(:num)/agreement', 'Agreements::edit/$1', ['filter' => 'permission:proposals.manage']);
     $routes->post('proposals/(:num)/agreement', 'Agreements::save/$1', ['filter' => 'permission:proposals.manage']);
+    $routes->post('proposals/(:num)/agreement/quick', 'Agreements::quick/$1', ['filter' => 'permission:proposals.manage']);
 
     // ---- JSON lookups for document forms ----
     $routes->get('api/products', 'Api\Lookup::products', ['filter' => 'permission:products.view']);
@@ -300,6 +303,16 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('api/customers/(:num)', 'Api\Lookup::customer/$1', ['filter' => 'permission:customers.view,proposals.manage']);
     $routes->post('api/customers/quick', 'Api\Lookup::quickCustomer', ['filter' => 'permission:proposals.manage']);
     $routes->get('api/regions', 'Api\Lookup::regions'); // provinces / regencies for address dropdowns (any staff user)
+
+    // ---- Live calculations for the forms (read-only, outside the CSRF check: Config\Filters) ----
+    $routes->post('api/calc/lines', 'Api\Calc::lines', ['filter' => 'permission:proposals.manage,invoices.manage']);
+    $routes->post('api/calc/convert', 'Api\Calc::convert', ['filter' => 'permission:proposals.manage,invoices.manage']);
+    $routes->post('api/calc/credit-note/(:num)', 'Api\Calc::creditNote/$1', ['filter' => 'permission:credit_notes.manage']);
+    $routes->post('api/calc/payment/(:num)', 'Api\Calc::payment/$1', ['filter' => 'permission:payments.record']);
+    $routes->post('api/calc/delivery/(:num)', 'Api\Calc::deliverySplits/$1', ['filter' => 'permission:deliveries.manage']);
+    $routes->post('api/calc/stages', 'Api\Calc::stages', ['filter' => 'permission:contracts.manage']);
+    $routes->post('api/calc/settings', 'Api\Calc::settingsPreview', ['filter' => 'permission:settings.system']);
+    $routes->post('api/calc/tax-formula', 'Api\Calc::taxFormula', ['filter' => 'permission:settings.manage']);
 
     // ---- Settings (company profile, bank accounts, lookups) ----
     $routes->group('settings', ['filter' => 'permission:settings.manage'], static function (RouteCollection $routes): void {

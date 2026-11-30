@@ -7,6 +7,7 @@
  * @var list<array<string, mixed>> $stages      ContractStageModel::forContract().
  * @var array<int, string|null>    $stageBlocks Stage id => why it cannot be invoiced (language key) or null.
  * @var array<string, mixed>|null  $project     Approved project proposal.
+ * @var array<string, mixed>       $stagePlan   ContractStageService::planAmounts() (amount per stage id, percent_total, complete).
  * @var bool                       $state       State money.
  */
 
@@ -17,15 +18,16 @@ $draft  = $contract['status'] === 'DRAFT' && user_can('contracts.manage');
 $manage = user_can('contracts.manage');
 $value  = $project['grand_total'] ?? null;
 $pct    = static fn ($v): string => rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',');
-$sum    = array_reduce($stages, static fn (string $c, array $s): string => bcadd($c, (string) $s['percent'], 2), '0');
+$plan   = $stagePlan;
+$sum    = $plan['percent_total'];
 ?>
 <div class="card shadow-sm mb-3" id="stages">
     <div class="card-header bg-white fw-semibold d-flex justify-content-between">
         <span><i class="bi bi-list-ol me-1"></i><?= lang('Contracts.stages') ?></span>
-        <span class="small fw-normal<?= bccomp($sum, '100', 2) === 0 ? ' text-success' : ' text-danger' ?>"><?= esc(lang('Contracts.stagesTotal', [$pct($sum)])) ?></span>
+        <span class="small fw-normal<?= $plan['complete'] ? ' text-success' : ' text-danger' ?>"><?= esc(lang('Contracts.stagesTotal', [$pct($sum)])) ?></span>
     </div>
     <?php if ($draft) : ?>
-        <form method="post" action="<?= site_url("contracts/{$cid}/stages") ?>" data-stage-plan>
+        <form method="post" action="<?= site_url("contracts/{$cid}/stages") ?>" data-stage-plan data-calc-url="<?= site_url('api/calc/stages') ?>">
             <?= csrf_field() ?>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
@@ -70,7 +72,7 @@ $sum    = array_reduce($stages, static fn (string $c, array $s): string => bcadd
                                         <?php if ($manage && empty($s['invoice_id'])) : ?><button type="button" class="btn btn-link btn-sm p-0 ms-1" data-bs-toggle="modal" data-bs-target="#guarantee-<?= $sid ?>"><?= lang('App.edit') ?></button><?php endif ?></div>
                                 <?php endif ?></td>
                             <td class="text-end"><?= esc($pct($s['percent'])) ?> %</td>
-                            <td class="text-end text-nowrap"><?= $value !== null ? esc(format_idr(bcdiv(bcmul((string) $value, (string) $s['percent'], 4), '100', 2), 0)) : '-' ?></td>
+                            <td class="text-end text-nowrap"><?= $plan['amounts'][$sid] !== null ? esc(format_idr($plan['amounts'][$sid], 0)) : '-' ?></td>
                             <td class="small">
                                 <?php if (! empty($s['bast_number'])) : ?>
                                     <a href="<?= site_url("contracts/{$cid}/stages/{$sid}/bast") ?>" target="_blank" hx-boost="false" class="font-monospace"><?= esc($s['bast_number']) ?></a>

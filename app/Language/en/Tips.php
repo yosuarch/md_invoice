@@ -61,4 +61,6 @@ return [
     'taskHigh' => 'High priority.',
     'productActive' => 'Only active products can be chosen on proposals, invoices and POs. Check the price before activating a catalogue product.',
     'deliverySplit' => 'Own stock: no purchase order. A vendor: a draft purchase order is created for this delivery when the note is saved.',
+    'spkQuick' => 'Creates the SPK now with the prefilled values and gives it an SPK number. If a signatory is missing, the form opens instead.',
+    'proposalDuplicate' => 'Opens a new proposal with the same school, header and lines at today\'s prices. Nothing is saved until you save the form.',
 ];

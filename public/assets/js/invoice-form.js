@@ -20,6 +20,13 @@
 
     App.productPicker(document.getElementById('product_search'), form.dataset.productsUrl, items);
 
+    // Funding source decides the estimated treasurer withholding (server preview).
+    form.addEventListener('change', (event) => {
+        if (event.target.matches('[data-calc-extra]')) {
+            items.recalc();
+        }
+    });
+
     // Enter in a line input should not submit the whole form by accident.
     form.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && event.target.closest('#item-table')) {

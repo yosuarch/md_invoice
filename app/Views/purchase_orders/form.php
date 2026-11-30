@@ -5,7 +5,7 @@
  * @var array<string, mixed>       $po      PO (empty on create).
  * @var list<array<string, mixed>> $items   Lines for the editor.
  * @var array<int, string>         $vendors Active vendors.
- * @var array<string, string>      $taxes   Tax codes valid today => rate.
+ * @var array<string, string>      $taxes   Tax codes valid today => label ("PPN 12% (DPP 11/12)").
  * @var list<array<string, mixed>> $contracts Vendor contracts (id, vendor_id, label, prices).
  */
 $contractId = (string) (old('contract_id') ?? $po['contract_id'] ?? '');
@@ -124,7 +124,7 @@ $errors = session('errors') ?? [];
         <td data-label="<?= esc(lang('App.tax'), 'attr') ?>">
             <select class="form-select form-select-sm" data-name="tax_code" aria-label="<?= esc(lang('App.tax'), 'attr') ?>">
                 <option value=""><?= esc(lang('Js.noTaxShort')) ?></option>
-                <?php foreach ($taxes as $code => $rate) : ?><option value="<?= esc($code, 'attr') ?>"><?= esc($code . ' ' . rtrim(rtrim($rate, '0'), '.') . '%') ?></option><?php endforeach ?>
+                <?php foreach ($taxes as $code => $label) : ?><option value="<?= esc($code, 'attr') ?>"><?= esc($label) ?></option><?php endforeach ?>
             </select>
         </td>
         <td class="text-end"><button type="button" class="btn btn-link btn-sm text-danger p-1" data-remove-row aria-label="<?= esc(lang('App.remove'), 'attr') ?>"><i class="bi bi-x-lg"></i></button></td>

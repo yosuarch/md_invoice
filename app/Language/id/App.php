@@ -66,6 +66,7 @@ return [
     'noTax'       => 'tanpa pajak',
     'lineTotal'   => 'Jumlah',
     'subtotal'    => 'Subtotal',
+    'dppOther'    => 'DPP nilai lain',
     'grandTotal'  => 'Total keseluruhan',
     'goods'       => 'Barang',
     'service'     => 'Jasa',
@@ -91,4 +92,7 @@ return [
     'last' => 'Terakhir',
     'pickAddress' => 'Pakai alamat tersimpan…',
     'storeAddress' => 'Toko kami',
+    'taxFormulaShort' => 'rumus',
+    'whEstimate' => 'Perkiraan',
+    'whEstimateNote' => 'Perkiraan dari aturan pajak di Pengaturan (status sekolah, sumber dana, nilai), harus dikonfirmasi konsultan pajak. Invoice menyimpan perkiraan saat diterbitkan; potongan yang sebenarnya dicatat pada setiap pembayaran.',
 ];

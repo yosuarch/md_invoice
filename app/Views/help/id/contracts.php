@@ -23,7 +23,7 @@
 <ol>
     <li><strong>Draf</strong>: semua dapat diubah.</li>
     <li><strong>Setujui</strong> (manajemen): kontrak diperiksa dan mendapat nomor KTR.</li>
-    <li>Cetak PDF, minta tanda tangan kedua pihak (meterai bila perlu), lalu <strong>unggah scan bertanda tangan</strong> di kartu Berkas. Kontrak otomatis menjadi <strong>Aktif</strong>.</li>
+    <li>Cetak PDF, minta tanda tangan kedua pihak (meterai bila perlu), lalu <strong>unggah scan bertanda tangan</strong> di kartu Berkas. Kontrak otomatis menjadi <strong>Aktif</strong>. Setelah disetujui, sales (atau pembuatnya) mendapat tugas untuk meminta tanda tangan; tugas itu selesai otomatis saat kontrak aktif.</li>
     <li>Ditandatangani di tempat lain? Manajemen dapat memakai <strong>Aktifkan tanpa scan</strong> dengan alasan.</li>
 </ol>
 

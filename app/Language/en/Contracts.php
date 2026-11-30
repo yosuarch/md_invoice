@@ -213,4 +213,8 @@ Pembayaran setiap pesanan sesuai ketentuan pada invoice.',
     'remind_full' => 'Contract {0} ({1}) has reached its value.',
     'remind_expired' => 'Contract {0} ({1}) has ended: extend it by addendum or close it.',
     'changePrices' => 'Change prices (addendum)',
+    'signTask' => 'Contract {0} ({1}): have it signed and upload the signed scan (activates the contract)',
+    'signTaskDone' => 'Signed scan uploaded, contract active.',
+    'signTaskDoneNoScan' => 'Contract activated without a scan.',
+    'whEstimateNote' => 'Calculated on the contract value; the exact estimate is on each order.',
 ];

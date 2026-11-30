@@ -6,19 +6,23 @@ namespace App\Models;
 
 /**
  * client_proposal_list: proposals (quotations). Created and changed through App\Services\ProposalService
- * (number from document_sequence QUO, totals computed in PHP, status history).
+ * (placeholder number DRAFT-<random> while a never-sent draft, QUO number from document_sequence on the first send,
+ * totals computed in PHP, status history).
  */
 class ProposalModel extends BaseModel
 {
+    /** Placeholder number prefix of drafts that were never sent (no QUO number yet, so discarding leaves no gap). */
+    public const DRAFT_PREFIX = 'DRAFT-';
+
     protected $table         = 'client_proposal_list';
     protected array $lowercase = ['cpl_proposal_title']; // stored lower case, shown with up()
     protected $allowedFields = [
         'cpl_id', 'customer_id', 'contact_person_id', 'cpl_proposal_title', 'status_id', 'funding_source_id', 'sales_rep_id',
         'payment_term_id', 'shipment_id', 'delivery_date',
-        'status_updated_by', 'status_updated_at', 'valid_until', 'subtotal', 'discount_total', 'tax_total', 'grand_total',
-        'cpl_note', 'created_by', 'price_approval', 'price_approved_by', 'price_approved_at', 'budget_reference', 'contract_id',
+        'status_updated_by', 'status_updated_at', 'valid_until', 'subtotal', 'dpp_total', 'discount_total', 'tax_total', 'grand_total',
+        'cpl_note', 'created_by', 'price_approval', 'price_approved_by', 'price_approved_at', 'budget_reference', 'contract_id', 'reminded_expiry_on', 'archived_at', 'archived_by',
     ];
-    protected array $nullable = ['contact_person_id', 'funding_source_id', 'sales_rep_id', 'payment_term_id', 'shipment_id', 'delivery_date', 'valid_until', 'cpl_note', 'price_approved_by', 'price_approved_at', 'budget_reference', 'contract_id'];
+    protected array $nullable = ['contact_person_id', 'funding_source_id', 'sales_rep_id', 'payment_term_id', 'shipment_id', 'delivery_date', 'valid_until', 'cpl_note', 'price_approved_by', 'price_approved_at', 'budget_reference', 'contract_id', 'reminded_expiry_on'];
     protected array $fieldLabels = [
         'cpl_id'             => 'Proposal number',
         'cpl_proposal_title' => 'Title',
@@ -55,6 +59,33 @@ class ProposalModel extends BaseModel
     protected $validationMessages = [
         'customer_id' => ['required' => 'Select a customer.', 'is_not_unique' => 'Select a valid customer.'],
     ];
+
+    /**
+     * Number to display: the QUO number, or "Draft #id" before the proposal is first sent.
+     *
+     * @param array<string, mixed> $proposal Row with cpl_id and id.
+     * @param string|null          $locale   Language ("id" for printed documents), default: screen language.
+     *
+     * @return string
+     */
+    public static function displayNumber(array $proposal, ?string $locale = null): string
+    {
+        return self::isPlaceholder((string) ($proposal['cpl_id'] ?? ''))
+            ? lang('Proposals.draftNo', [$proposal['id'] ?? ''], $locale)
+            : (string) $proposal['cpl_id'];
+    }
+
+    /**
+     * Whether a stored proposal number is the draft placeholder (never sent, no QUO number yet).
+     *
+     * @param string $number cpl_id.
+     *
+     * @return bool
+     */
+    public static function isPlaceholder(string $number): bool
+    {
+        return str_starts_with($number, self::DRAFT_PREFIX);
+    }
 
     /**
      * List/detail query joined with customer, status, sales rep and funding source.
@@ -111,6 +142,16 @@ class ProposalModel extends BaseModel
                     null,
                     false,
                 );
+        } elseif ($status === 'to_approve') {
+            // Sent, waiting for management (prices below the minimum must be decided first).
+            $this->where('client_proposal_status.code', \App\Services\ProposalWorkflow::PROPOSE)
+                ->whereNotIn('client_proposal_list.price_approval', ['PENDING', 'REJECTED']);
+        } elseif ($status === 'expiring') {
+            // Sent and still valid, but only for a few more days (Config\Documents::$proposalExpiryNoticeDays).
+            $days = config(\Config\Documents::class)->proposalExpiryNoticeDays;
+            $this->whereIn('client_proposal_status.code', [\App\Services\ProposalWorkflow::PROPOSE, \App\Services\ProposalWorkflow::UNDER_REVIEW])
+                ->where('client_proposal_list.valid_until >=', date('Y-m-d'))
+                ->where('client_proposal_list.valid_until <=', date('Y-m-d', strtotime("+{$days} days")));
         } elseif ($status === 'price_pending') {
             $this->where('client_proposal_list.price_approval', 'PENDING');
         } elseif ($status === 'open') {
@@ -130,6 +171,26 @@ class ProposalModel extends BaseModel
         }
 
         return $this;
+    }
+
+    /**
+     * Header choices of the school's latest proposal that was not cancelled (prefill of a new proposal):
+     * funding source, shipment method and payment terms. Empty array when the school has none.
+     *
+     * @param int $customerId Customer id.
+     *
+     * @return array{funding_source_id?: int, shipment_id?: int, payment_term_id?: int}
+     */
+    public function lastDefaults(int $customerId): array
+    {
+        $row = $this->db->table('client_proposal_list p')
+            ->select('p.funding_source_id, p.shipment_id, p.payment_term_id')
+            ->join('client_proposal_status s', 's.id = p.status_id')
+            ->where('p.customer_id', $customerId)->where('p.deleted_at', null)
+            ->whereNotIn('s.code', [\App\Services\ProposalWorkflow::CANCEL_BY_CLIENT, \App\Services\ProposalWorkflow::CANCEL_BY_STORE])
+            ->orderBy('p.id', 'DESC')->limit(1)->get()->getRowArray() ?? [];
+
+        return array_map('intval', array_filter($row, static fn ($v): bool => $v !== null));
     }
 
     /**

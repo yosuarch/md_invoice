@@ -42,7 +42,7 @@ $vendors     ??= [];
         : [[lang('Invoices.invoices'), site_url('invoices')], [$number, $back], [lang('Deliveries.deliveryNote'), '']],
 ]) ?>
 
-<form action="<?= $action ?>" method="post" novalidate id="delivery-form">
+<form action="<?= $action ?>" method="post" novalidate id="delivery-form"<?= $isEdit ? '' : ' data-calc-url="' . site_url("api/calc/delivery/{$iid}") . '"' ?>>
     <?= csrf_field() ?>
 
     <div class="card shadow-sm mb-3">
@@ -137,7 +137,7 @@ $vendors     ??= [];
                                     <?php if ($done) : ?>
                                         <div class="text-end small text-success"><i class="bi bi-check2 me-1"></i><?= lang('Deliveries.allShipped') ?></div>
                                     <?php else : ?>
-                                        <div data-splits data-remaining="<?= esc($max, 'attr') ?>">
+                                        <div data-splits data-line="<?= $lid ?>">
                                             <div data-split-rows>
                                                 <?php foreach ($rows as $n => $row) : ?><?= view('deliveries/_split_row', $part + ['n' => $n, 'split' => is_array($row) ? $row : []], ['saveData' => false]) ?><?php endforeach ?>
                                             </div>

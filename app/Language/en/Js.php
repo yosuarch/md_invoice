@@ -37,5 +37,6 @@ return [
     'inclShort' => 'incl. tax {0}',
     'belowMin' => 'Below the minimum price {0}: needs management approval',
     'stagesTotal' => 'Total {0} %',
+    'calcFailed' => 'Could not calculate the amounts. They are calculated again when you save.',
     'splitTotal' => 'Total {0} · {1}',
 ];

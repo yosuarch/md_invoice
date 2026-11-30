@@ -11,12 +11,14 @@
  * @var array<int, string>          $levels    School level options (quick-add school).
  * @var array<string, list<array<string, string>>> $regions Province list for the quick-add school address.
  * @var array<string, mixed>|null   $negotiation Under review: customer request, last revision, next revision number.
+ * @var array<string, mixed>|null   $copyOf    Proposal this new one is copied from (duplicate).
+ * @var int                         $skipped   Copied / agreed lines left out (inactive products).
  */
 
 use App\Models\CustomerModel;
 
 $isEdit  = isset($proposal['id']);
-$title   = $isEdit ? lang('Proposals.editProposal', [$proposal['cpl_id']]) : lang('Proposals.newProposal');
+$title   = $isEdit ? lang('Proposals.editProposal', [\App\Models\ProposalModel::displayNumber($proposal)]) : lang('Proposals.newProposal');
 $action  = $isEdit ? site_url('proposals/' . $proposal['id']) : site_url('proposals');
 $back    = $isEdit ? site_url('proposals/' . $proposal['id']) : site_url('proposals');
 $contact = form_value('contact_person_id', $proposal);
@@ -34,7 +36,7 @@ $errors  = form_errors();
     'subtitle'   => $isEdit ? up($proposal['customer_name']) : lang('Proposals.numberOnSave'),
     'breadcrumb' => array_merge(
         [[lang('Proposals.proposals'), site_url('proposals')]],
-        $isEdit ? [[$proposal['cpl_id'], $back], [lang('App.edit'), '']] : [[lang('App.new'), '']],
+        $isEdit ? [[\App\Models\ProposalModel::displayNumber($proposal), $back], [lang('App.edit'), '']] : [[lang('App.new'), '']],
     ),
 ]) ?>
 
@@ -42,6 +44,14 @@ $errors  = form_errors();
       data-customers-url="<?= site_url('api/customers') ?>"
       data-products-url="<?= site_url('api/products') . (! empty($contract['id']) ? '?contract=' . (int) $contract['id'] : '') ?>">
     <?= csrf_field() ?>
+
+    <?php if (! empty($copyOf)) : ?>
+        <div class="alert alert-info small"><i class="bi bi-copy me-1"></i><?= lang('Proposals.copyOf', [esc(\App\Models\ProposalModel::displayNumber($copyOf))]) ?>
+            <?php if (($skipped ?? 0) > 0) : ?><div class="mt-1 text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i><?= esc(lang('Proposals.copySkipped', [$skipped])) ?></div><?php endif ?>
+        </div>
+    <?php elseif (($skipped ?? 0) > 0) : ?>
+        <div class="alert alert-warning small"><i class="bi bi-exclamation-circle me-1"></i><?= esc(lang('Proposals.copySkipped', [$skipped])) ?></div>
+    <?php endif ?>
 
     <?php if (! empty($negotiation)) : ?>
         <?php $req = $negotiation['request']; $rev = $negotiation['revision'] ?>
@@ -73,7 +83,7 @@ $errors  = form_errors();
         <div class="card-body row g-3">
             <div class="col-12 col-lg-6">
                 <label for="customer_search" class="form-label"><?= lang('App.customer') ?> <span class="text-danger">*</span></label>
-                <input type="hidden" name="customer_id" id="customer_id" value="<?= esc((string) ($customer['id'] ?? '')) ?>">
+                <input type="hidden" name="customer_id" id="customer_id" data-calc-extra value="<?= esc((string) ($customer['id'] ?? '')) ?>">
                 <?php if (($contract ?? null) !== null || $isEdit) : ?>
                     <input type="hidden" name="contract_id" value="<?= (int) ($contract['id'] ?? 0) ?: '' ?>">
                     <input type="hidden" name="contract_fixed" value="1">
@@ -146,7 +156,7 @@ $errors  = form_errors();
             </div>
             <div class="col-12 col-md-6 col-lg-3">
                 <label for="funding_source_id" class="form-label"><?= lang('Proposals.fundingSource') ?></label>
-                <select class="form-select<?= invalid('funding_source_id') ?>" id="funding_source_id" name="funding_source_id">
+                <select class="form-select<?= invalid('funding_source_id') ?>" id="funding_source_id" name="funding_source_id" data-calc-extra>
                     <option value=""><?= lang('Proposals.notKnownYet') ?></option>
                     <?php foreach ($funding as $id => $name) : ?>
                         <option value="<?= $id ?>"<?= form_value('funding_source_id', $proposal) === (string) $id ? ' selected' : '' ?>><?= esc($name) ?></option>
@@ -216,7 +226,7 @@ $errors  = form_errors();
             </div>
         <?php endif ?>
         <div class="table-responsive">
-            <table class="table align-middle mb-0 item-table" id="item-table">
+            <table class="table align-middle mb-0 item-table" id="item-table" data-calc-url="<?= site_url('api/calc/lines') ?>" data-convert-url="<?= site_url('api/calc/convert') ?>">
                 <thead class="table-light small">
                     <tr>
                         <th style="width: 2.5rem">#</th>
@@ -239,8 +249,11 @@ $errors  = form_errors();
                 <tfoot class="border-top">
                     <tr><td colspan="7" class="text-end text-body-secondary small border-0 pb-0"><?= lang('App.subtotal') ?></td><td class="text-end text-nowrap border-0 pb-0" data-total="subtotal">Rp 0,00</td><td class="border-0"></td></tr>
                     <tr><td colspan="7" class="text-end text-body-secondary small border-0 py-0"><?= lang('Proposals.inclDiscounts') ?></td><td class="text-end text-nowrap small text-body-secondary border-0 py-0" data-total="discount_total">Rp 0,00</td><td class="border-0"></td></tr>
-                    <tr><td colspan="7" class="text-end text-body-secondary small border-0 pt-0"><?= lang('Proposals.taxPpn') ?></td><td class="text-end text-nowrap border-0 pt-0" data-total="tax_total">Rp 0,00</td><td class="border-0"></td></tr>
+                    <tr data-total-row="dpp_total" hidden><td colspan="7" class="text-end text-body-secondary small border-0 py-0"><?= lang('App.dppOther') ?></td><td class="text-end text-nowrap small text-body-secondary border-0 py-0" data-total="dpp_total"></td><td class="border-0"></td></tr>
+                    <tr><td colspan="7" class="text-end text-body-secondary small border-0 pt-0"><span data-tax-label><?= lang('Proposals.taxPpn') ?></span></td><td class="text-end text-nowrap border-0 pt-0" data-total="tax_total">Rp 0,00</td><td class="border-0"></td></tr>
                     <tr class="table-light"><td colspan="7" class="text-end fw-semibold"><?= lang('App.grandTotal') ?></td><td class="text-end text-nowrap fw-bold fs-6" data-total="grand_total">Rp 0,00</td><td></td></tr>
+                    <tr data-wh hidden><td colspan="7" class="text-end text-body-secondary small border-0 pb-0"><?= lang('Invoices.expectedWithholding') ?> <span class="badge bg-secondary-subtle text-secondary-emphasis border" <?= tip('withholding') ?>><?= lang('App.whEstimate') ?></span><div data-wh-list></div></td><td class="text-end text-nowrap border-0 pb-0 align-bottom" data-wh-total></td><td class="border-0"></td></tr>
+                    <tr data-wh hidden><td colspan="7" class="text-end fw-semibold border-0"><?= lang('Invoices.expectedNet') ?></td><td class="text-end text-nowrap fw-semibold border-0" data-wh-net></td><td class="border-0"></td></tr>
                 </tfoot>
             </table>
         </div>

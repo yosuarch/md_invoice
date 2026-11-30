@@ -61,4 +61,6 @@ return [
     'taskHigh' => 'Prioritas tinggi.',
     'productActive' => 'Hanya produk aktif yang dapat dipilih di penawaran, invoice dan PO. Periksa harganya sebelum mengaktifkan produk katalog.',
     'deliverySplit' => 'Stok sendiri: tanpa PO. Pemasok: draf PO dibuat untuk pengiriman ini saat surat jalan disimpan.',
+    'spkQuick' => 'Membuat SPK sekarang dengan isian otomatis dan memberi nomor SPK. Jika penandatangan belum ada, formulir dibuka.',
+    'proposalDuplicate' => 'Membuka penawaran baru dengan sekolah, data dan baris yang sama dengan harga hari ini. Tidak ada yang tersimpan sebelum formulir disimpan.',
 ];

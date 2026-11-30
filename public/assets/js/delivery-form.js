@@ -26,7 +26,7 @@
 /**
  * Vendor split per line (create form, users with purchases.manage): "+ Split" adds a row from the line's <template>,
  * × removes one (the last row is only cleared), "own stock" hides the delivery select, and the line total is checked
- * against the quantity left to ship. Listeners sit on the form itself (page script, runs again after navigation).
+ * against the quantity left to ship by the server. Listeners sit on the form itself (page script, runs again after navigation).
  */
 (() => {
     'use strict';
@@ -37,25 +37,31 @@
         return;
     }
 
-    /** Sum the split quantities of a line and show it against the maximum. */
-    function updateTotal(box) {
-        const max = parseFloat(box.dataset.remaining || '0');
-        let total = 0;
+    // Split totals per line against what is left to ship: calculated on the server (api/calc/delivery/{invoice},
+    // remaining quantities read from the database). Only on the create form (form[data-calc-url]).
+    const calc = form.dataset.calcUrl ? App.serverCalc(form.dataset.calcUrl, {
+        collect() {
+            const data = new FormData();
+            form.querySelectorAll('[data-split-qty]').forEach((input) => data.append(input.name, input.value));
+            return data;
+        },
+        render(result) {
+            form.querySelectorAll('[data-splits]').forEach((box) => {
+                const line = result.lines?.[box.dataset.line];
+                const label = box.querySelector('[data-split-total]');
 
-        box.querySelectorAll('[data-split-qty]').forEach((input) => {
-            const v = parseFloat(input.value);
-            total += Number.isFinite(v) ? v : 0;
-        });
+                if (line && label) {
+                    label.textContent = line.label;
+                    label.classList.toggle('text-danger', line.over);
+                    label.classList.toggle('fw-semibold', line.over);
+                }
+            });
+        },
+    }) : null;
 
-        total = Math.round(total * 1000) / 1000;
-        const label = box.querySelector('[data-split-total]');
-
-        if (label) {
-            const rows = box.querySelectorAll('[data-split-row]').length;
-            label.textContent = rows > 1 ? App.t('splitTotal', total.toLocaleString(document.documentElement.lang || 'id'), label.dataset.maxLabel) : label.dataset.maxLabel;
-            label.classList.toggle('text-danger', total > max + 1e-9);
-            label.classList.toggle('fw-semibold', total > max + 1e-9);
-        }
+    /** Ask the server for the split totals (debounced). */
+    function updateTotal() {
+        calc?.schedule();
     }
 
     /** Show the delivery select only for vendor sources. */
@@ -109,8 +115,6 @@
         }
     });
 
-    form.querySelectorAll('[data-splits]').forEach((box) => {
-        box.querySelectorAll('[data-split-row]').forEach(updateShip);
-        updateTotal(box);
-    });
+    form.querySelectorAll('[data-split-row]').forEach(updateShip);
+    calc?.now();
 })();

@@ -9,6 +9,8 @@
  * @var list<array<string, mixed>> $changes   ProposalRevisions::diff() of the old and new version.
  * @var array<string, mixed>|null  $old       Previous version (AgreementService::revisionContent()).
  * @var array<string, mixed>       $new       Agreed version.
+ * @var string                     $delta     New − old total (PrintDocuments).
+ * @var array<string, mixed>       $wh        Estimated treasurer withholding of the new version.
  * @var array<string, mixed>       $company
  * @var string                     $number
  * @var string                     $place
@@ -27,7 +29,6 @@ $value = static fn (string $f, string $v): string => match ($f) {
     'tax_rate'                          => rtrim(rtrim($v, '0'), '.') . '%',
     default                             => $v,
 };
-$delta = bcsub((string) $addendum['new_grand_total'], (string) $addendum['old_grand_total'], 2);
 ?>
 <?= $this->extend('pdf/layout') ?>
 
@@ -88,6 +89,7 @@ $delta = bcsub((string) $addendum['new_grand_total'], (string) $addendum['old_gr
     <tr><td>Subtotal (DPP)</td><td class="right nowrap"><?= esc(format_idr($new['subtotal'])) ?></td></tr>
     <tr><td>PPN</td><td class="right nowrap"><?= esc(format_idr($new['tax_total'])) ?></td></tr>
     <tr class="grand"><td>Nilai pekerjaan</td><td class="right nowrap"><?= esc(format_idr($new['grand_total'])) ?></td></tr>
+    <?= pdf_part('withholding', ['wh' => $wh ?? null, 'note' => null]) ?>
 </table>
 
 <p style="margin: 8pt 0 0">Ketentuan lain dalam Surat Perintah Kerja tersebut tetap berlaku. Adendum ini merupakan bagian yang tidak terpisahkan dari Surat Perintah Kerja

@@ -23,7 +23,7 @@
 <ol>
     <li><strong>Draft</strong>: everything can change.</li>
     <li><strong>Approve</strong> (management): the contract is checked and gets its KTR number.</li>
-    <li>Print the PDF, have both parties sign it (with stamp duty when needed) and <strong>upload the signed scan</strong> in the Files card. The contract becomes <strong>Active</strong> automatically.</li>
+    <li>Print the PDF, have both parties sign it (with stamp duty when needed) and <strong>upload the signed scan</strong> in the Files card. The contract becomes <strong>Active</strong> automatically. After approval the sales rep (or the creator) gets a task to collect the signature; it is ticked off when the contract becomes active.</li>
     <li>Signed elsewhere? Management can use <strong>Activate without scan</strong> with a reason.</li>
 </ol>
 

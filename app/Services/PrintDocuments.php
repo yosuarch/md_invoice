@@ -50,11 +50,13 @@ final class PrintDocuments
     public function proposal(int $id): array
     {
         $proposal = (new ProposalModel())->withDetails()->find($id) ?? throw PageNotFoundException::forPageNotFound();
-        $number   = $proposal['cpl_id'];
+        $number   = ProposalModel::displayNumber($proposal, 'id');
+        $items    = (new ProposalItemModel())->forProposal($id);
 
         return $this->result('pdf/proposal', 'QUO', $id, $number, [
             'proposal'  => $proposal,
-            'items'     => (new ProposalItemModel())->forProposal($id),
+            'items'     => $items,
+            'wh'        => (new WithholdingEstimate())->forProposal($proposal, $items),
             'customer'  => $this->customer((int) $proposal['customer_id']),
             'contact'   => $this->contact($proposal['contact_person_id']),
             'watermark' => match ($proposal['status_code']) {
@@ -85,10 +87,13 @@ final class PrintDocuments
             $proposal = array_merge($proposal, array_intersect_key($signed, array_flip(['subtotal', 'discount_total', 'tax_total', 'grand_total'])));
         }
 
+        $items = $signed['items'] ?? (new ProposalItemModel())->forProposal($proposalId);
+
         return $this->result('pdf/agreement', 'SPK', (int) $agreement['id'], $number, [
             'agreement' => $agreement,
             'proposal'  => $proposal,
-            'items'     => $signed['items'] ?? (new ProposalItemModel())->forProposal($proposalId),
+            'items'     => $items,
+            'wh'        => (new WithholdingEstimate())->forDocument($proposal, $items, (string) $proposal['grand_total'], (string) $proposal['tax_total'], (string) $agreement['agreement_date']),
             'customer'  => $this->customer((int) $proposal['customer_id']),
             'terms'     => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $agreement['terms'])))),
             'contractNumber' => $this->contractNumber($proposalId),
@@ -140,6 +145,8 @@ final class PrintDocuments
             'changes'   => ProposalRevisions::diff($toSnap($old['items'] ?? []), $toSnap($new['items'])),
             'old'       => $old,
             'new'       => $new,
+            'delta'     => bcsub((string) $addendum['new_grand_total'], (string) $addendum['old_grand_total'], 2),
+            'wh'        => (new WithholdingEstimate())->forDocument($proposal, $new['items'], (string) $new['grand_total'], (string) $new['tax_total'], (string) $addendum['addendum_date']),
             'watermark' => null,
         ], 'Adendum SPK ' . $addendum['addendum_number'], false);
     }
@@ -162,6 +169,7 @@ final class PrintDocuments
             'customer'  => $this->contractParty($contract),
             'addenda'   => (new \App\Models\ContractAddendumModel())->forContract($id),
             'prices'    => (new \App\Models\ContractPriceModel())->forContract($id),
+            'wh'        => (new WithholdingEstimate())->forContract($contract),
             'terms'     => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $contract['terms'])))),
             'watermark' => match ($status) {
                 'DRAFT'      => 'DRAFT',
@@ -233,11 +241,13 @@ final class PrintDocuments
         $items   = (new InvoiceItemModel())->forInvoice($id);
         $isDraft = $invoice['status_code'] === InvoiceWorkflow::DRAFT;
         $number  = InvoiceModel::displayNumber($invoice);
+        $rows    = $isDraft ? (new InvoiceService())->calculateWithholding($invoice, $items, date('Y-m-d')) : (new InvoiceWithholdingModel())->forInvoice($id);
 
         return $this->result('pdf/invoice', 'INV', $id, $number, [
             'invoice'     => $invoice,
             'items'       => $items,
-            'withholding' => $isDraft ? (new InvoiceService())->calculateWithholding($invoice, $items, date('Y-m-d')) : (new InvoiceWithholdingModel())->forInvoice($id),
+            'withholding' => $rows,
+            'wh'          => InvoiceModel::withholdingSummary($invoice, $rows),
             'customer'    => $this->customer((int) $invoice['customer_id']),
             'bank'        => $invoice['bank_account_id'] ? (new BankAccountModel())->withDeleted()->find($invoice['bank_account_id']) : null,
             'agreement'   => $invoice['proposal_id'] ? (new AgreementModel())->forProposal((int) $invoice['proposal_id']) : null,
@@ -326,7 +336,7 @@ final class PrintDocuments
     public function bundleCover(int $proposalId, ?array $invoice, array $parts, array $dates, array $leadTimes = [], bool $hasGoods = true): array
     {
         $proposal = (new ProposalModel())->withDetails()->find($proposalId) ?? throw PageNotFoundException::forPageNotFound();
-        $number   = $proposal['cpl_id'];
+        $number   = ProposalModel::displayNumber($proposal, 'id');
 
         return $this->result('pdf/order_bundle', 'QUO', $proposalId, $number, [
             'proposal'  => $proposal,
@@ -379,7 +389,7 @@ final class PrintDocuments
     public function orderTimeline(int $proposalId): array
     {
         $proposal = (new ProposalModel())->withDetails()->find($proposalId) ?? throw PageNotFoundException::forPageNotFound();
-        $number   = $proposal['cpl_id'];
+        $number   = ProposalModel::displayNumber($proposal, 'id');
 
         return $this->result('pdf/order_timeline', 'QUO', $proposalId, $number, [
             'proposal'  => $proposal,

@@ -19,18 +19,42 @@ use Throwable;
 class Calculation extends BaseController
 {
     /**
-     * Example lines shown on the page: a line priced incl. tax and three lines excl. tax.
+     * Example lines shown on the page: a line priced incl. tax and three lines excl. tax, with the PPN rate (and DPP
+     * factor) valid today from Settings → Tax rates (11% when no PPN row exists).
      *
-     * @var array<string, list<array<string, string>>>
+     * @return array<string, list<array<string, mixed>>>
      */
-    public const EXAMPLES = [
-        'incl' => [['quantity' => '150', 'tax_rate' => '11', 'price_base' => 'INCL', 'unit_price_incl' => '190000', 'discount_incl' => '0']],
-        'excl' => [
-            ['quantity' => '1', 'tax_rate' => '11', 'unit_price' => '10333.33', 'discount_amount' => '0'],
-            ['quantity' => '1', 'tax_rate' => '11', 'unit_price' => '20454.55', 'discount_amount' => '0'],
-            ['quantity' => '1', 'tax_rate' => '11', 'unit_price' => '5050.51', 'discount_amount' => '0'],
-        ],
-    ];
+    public static function examples(): array
+    {
+        $row  = (new \App\Models\TaxRateModel())->currentFor('PPN');
+        $tax  = [
+            'tax_rate' => $row !== null ? (string) $row['rate'] : '11',
+            'dpp_num'  => $row['dpp_numerator'] ?? null,
+            'dpp_den'  => $row['dpp_denominator'] ?? null,
+            'tax_formula' => $row['formula'] ?? null,
+        ];
+
+        return [
+            'incl' => [['quantity' => '150', 'price_base' => 'INCL', 'unit_price_incl' => '190000', 'discount_incl' => '0'] + $tax],
+            'excl' => [
+                ['quantity' => '1', 'unit_price' => '10333.33', 'discount_amount' => '0'] + $tax,
+                ['quantity' => '1', 'unit_price' => '20454.55', 'discount_amount' => '0'] + $tax,
+                ['quantity' => '1', 'unit_price' => '5050.51', 'discount_amount' => '0'] + $tax,
+            ],
+        ];
+    }
+
+    /**
+     * Label of the PPN rate used by the examples ("PPN 11%", "PPN 12% (DPP 11/12)").
+     *
+     * @return string
+     */
+    public static function exampleTaxLabel(): string
+    {
+        $line = self::examples()['incl'][0];
+
+        return \App\Models\TaxRateModel::label('PPN', (string) $line['tax_rate'], $line['dpp_num'], $line['dpp_den'], $line['tax_formula']);
+    }
 
     /**
      * The settings form with worked examples.
@@ -45,7 +69,7 @@ class Calculation extends BaseController
         return view('settings/calculation', [
             'settings'   => $settings,
             'hasProfile' => $profile !== null,
-            'examples'   => array_map(static fn (array $lines): array => DocumentTotals::calculate($lines, '0', $settings), self::EXAMPLES),
+            'examples'   => array_map(static fn (array $lines): array => DocumentTotals::calculate($lines, '0', $settings), self::examples()),
         ]);
     }
 

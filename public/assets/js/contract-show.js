@@ -12,19 +12,28 @@
         plan.dataset.ready = '1';
         const body = plan.querySelector('[data-stage-rows]');
         const sumLabel = plan.querySelector('[data-stage-sum]');
+        // Total of the percentages from the server (api/calc/stages); the browser does not add them up.
+        const calc = App.serverCalc(plan.dataset.calcUrl, {
+            collect() {
+                const data = new FormData();
+                plan.querySelectorAll('[data-stage-percent]').forEach((input) => data.append(input.name, input.value));
+                return data;
+            },
+            render(result) {
+                sumLabel.textContent = result.label;
+                sumLabel.classList.toggle('text-danger', !result.ok);
+                sumLabel.classList.toggle('text-success', result.ok);
+            },
+        });
 
         const renumber = () => {
-            let total = 0;
             body.querySelectorAll('[data-stage-row]').forEach((row, i) => {
                 row.querySelector('[data-stage-no]').textContent = String(i + 1);
                 row.querySelectorAll('[name]').forEach((el) => {
                     el.name = el.name.replace(/stages\[\d+\]/, `stages[${i}]`);
                 });
-                total += Number(row.querySelector('[data-stage-percent]').value || 0);
             });
-            sumLabel.textContent = App.t('stagesTotal', total.toLocaleString(undefined, { maximumFractionDigits: 2 }));
-            sumLabel.classList.toggle('text-danger', Math.abs(total - 100) > 0.001);
-            sumLabel.classList.toggle('text-success', Math.abs(total - 100) <= 0.001);
+            calc.schedule();
         };
 
         plan.querySelector('[data-stage-add]').addEventListener('click', () => {
@@ -48,7 +57,7 @@
     }
 
     const label = (p) => `${p.sku} · ${p.title.toUpperCase()}`;
-    const detail = (p) => `${App.formatUnitPrice(App.toScaled(p.unit_price, 6))} / ${p.unit_code}`;
+    const detail = (p) => `${p.price_label} / ${p.unit_code}`; // formatted by the server (api/products)
 
     // Draft: product search fills the "add agreed price" form.
     const card = document.getElementById('prices');

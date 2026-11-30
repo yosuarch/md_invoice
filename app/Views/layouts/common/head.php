@@ -26,7 +26,6 @@ $appName   = config('Navigation')->appName;
              be re-run on every page. They only define functions and delegated listeners; DOM work runs via htmx.onLoad. */ ?>
     <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true,"scrollBehavior":"instant","includeIndicatorStyles":false,"defaultSettleDelay":0}'>
     <script>window.AppLang = <?= json_encode(js_strings(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
-    <script>window.AppCalc = <?= json_encode(\App\Services\CalcSettings::current()->toJs()) ?>;</script>
     <script src="<?= base_url('assets/vendor/bootstrap/js/bootstrap.bundle.min.js?v=5.3.3') ?>"></script>
     <script src="<?= base_url('assets/vendor/htmx/htmx.min.js?v=2.0.4') ?>"></script>
     <script src="<?= asset_url('assets/js/app.js') ?>"></script>

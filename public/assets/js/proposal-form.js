@@ -45,6 +45,22 @@
     // ---- Customer picker ----
 
     /**
+     * Fill empty header selects with the school's usual choices (last proposal, default payment terms);
+     * a value the user already chose is kept.
+     *
+     * @param {Object<string, number>} defaults field name => option value
+     */
+    function fillDefaults(defaults) {
+        Object.entries(defaults).forEach(([name, value]) => {
+            const select = form.querySelector(`select[name="${name}"]`);
+
+            if (select && select.value === '' && select.querySelector(`option[value="${value}"]`)) {
+                select.value = String(value);
+            }
+        });
+    }
+
+    /**
      * Replace the options of a select, keeping the first "- None -" option.
      *
      * @param {HTMLSelectElement} select
@@ -81,6 +97,8 @@
             }
 
             fillContracts(customer.contracts ?? [], customer.auto_contract_id);
+            fillDefaults(customer.defaults ?? {});
+            items.recalc(); // the funding source may have been filled in
             customerInfo.textContent = statusLabels[customer.school_status] ?? '';
         } catch (error) {
             customerInfo.textContent = App.t('contactsFailed');
@@ -96,6 +114,7 @@
             customerSearch.value = c.name;
             customerSearch.classList.remove('is-invalid');
             loadCustomer(c.id);
+            items.recalc();
         },
     });
 
@@ -106,6 +125,14 @@
             fillSelect(contactSelect, [], '');
             fillContracts([], null);
             customerInfo.textContent = App.t('pickCustomer');
+            items.recalc();
+        }
+    });
+
+    // School and funding source decide the estimated treasurer withholding (server preview).
+    form.addEventListener('change', (event) => {
+        if (event.target.matches('[data-calc-extra]')) {
+            items.recalc();
         }
     });
 
@@ -156,6 +183,7 @@
                 customerSearch.value = data.name;
                 customerSearch.classList.remove('is-invalid');
                 loadCustomer(data.id);
+                items.recalc();
                 quickForm.reset();
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('quick-customer')).hide();
             } catch (error) {

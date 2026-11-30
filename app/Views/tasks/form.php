@@ -72,7 +72,7 @@ $assignee = (int) (old('assigned_to') ?? $task['assigned_to'] ?? auth()->id());
                 <?= field_error('customer_id') ?>
                 <?php if ($proposal !== null) : ?>
                     <input type="hidden" name="proposal_id" value="<?= (int) $proposal['id'] ?>">
-                    <div class="small mt-1"><i class="bi bi-file-earmark-text me-1"></i><a href="<?= site_url('proposals/' . $proposal['id']) ?>"><?= esc($proposal['cpl_id']) ?></a> · <?= esc(up($proposal['cpl_proposal_title'])) ?></div>
+                    <div class="small mt-1"><i class="bi bi-file-earmark-text me-1"></i><a href="<?= site_url('proposals/' . $proposal['id']) ?>"><?= esc(\App\Models\ProposalModel::displayNumber($proposal)) ?></a> · <?= esc(up($proposal['cpl_proposal_title'])) ?></div>
                 <?php endif ?>
                 <?php if ($invoice !== null) : ?>
                     <input type="hidden" name="invoice_id" value="<?= (int) $invoice['id'] ?>">

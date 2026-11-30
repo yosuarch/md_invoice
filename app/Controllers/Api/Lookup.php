@@ -50,6 +50,15 @@ class Lookup extends BaseController
                 usort($rows, static fn (array $a, array $b): int => (int) empty($a['contract_price']) <=> (int) empty($b['contract_price']));
             }
 
+            foreach ($rows as &$row) {
+                // Display strings from the server (the browser formats no amounts).
+                $row['price_label'] = format_price($row['unit_price']);
+                $row['tax_label']   = $row['tax_code'] !== null ? \App\Models\TaxRateModel::label($row['tax_code'], (string) $row['tax_rate'], $row['dpp_num'], $row['dpp_den'], $row['tax_formula'] ?? null) : '';
+                unset($row['min_price']);
+            }
+
+            unset($row);
+
             return $this->response->setJSON(['results' => $rows]);
         } catch (Throwable $e) {
             return $this->jsonError($e, 'Product lookup');
@@ -125,6 +134,8 @@ class Lookup extends BaseController
                 'contacts'       => $contacts,
                 'rep_ids'        => $repIds,
                 'default_rep_id' => $myId !== null && in_array($myId, $repIds, true) ? $myId : ($repIds[0] ?? $myId),
+                // Prefill of empty header selects: the school's last proposal, then its default payment terms.
+                'defaults'       => (new \App\Models\ProposalModel())->lastDefaults($id) + array_filter(['payment_term_id' => (int) ($customer['default_payment_term_id'] ?? 0)]),
             ]);
         } catch (Throwable $e) {
             return $this->jsonError($e, 'Customer detail lookup');

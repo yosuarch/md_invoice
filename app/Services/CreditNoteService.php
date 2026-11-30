@@ -105,6 +105,7 @@ final class CreditNoteService
                 'reason_type'        => $reasonType,
                 'reason'             => $reason,
                 'subtotal'           => $totals['subtotal'],
+                'dpp_total'          => $totals['dpp_total'],
                 'tax_total'          => $totals['tax_total'],
                 'shipping_amount'    => CalcSettings::current()->round($shipping),
                 'grand_total'        => $totals['grand_total'],
@@ -119,6 +120,7 @@ final class CreditNoteService
                 $this->items->insert($line + [
                     'credit_note_id' => (int) $id,
                     'tax_amount'     => $totals['lines'][$i]['tax_amount'],
+                    'dpp_amount'     => $totals['lines'][$i]['dpp_amount'],
                     'line_total'     => $totals['lines'][$i]['line_total'],
                 ]);
             }
@@ -128,6 +130,39 @@ final class CreditNoteService
 
             return (int) $id;
         });
+    }
+
+    /**
+     * Live preview for the credit note form (nothing is written): the same line checks and amounts as create(),
+     * read from the invoice in the database.
+     *
+     * @param array<string, mixed>                    $invoice  Invoice row.
+     * @param array<int|string, array<string, mixed>> $posted   Keyed by invoice_item_id (quantity, unit_price).
+     * @param string                                  $shipping Shipping typed.
+     *
+     * @return array{lines: array<int, string>, errors: array<string, string>, totals: array<string, string|null>, over: bool}
+     */
+    public function preview(array $invoice, array $posted, string $shipping): array
+    {
+        [$lines, $errors] = $this->prepareLines((int) $invoice['id'], $posted);
+        $left             = $this->creditableShipping($invoice);
+        $shipping         = CalcPreview::decimal($shipping, 2);
+        $shipping         = bccomp($shipping, $left, 2) > 0 ? $left : $shipping;
+        $totals           = DocumentTotals::calculate($lines, $shipping);
+        $amounts          = [];
+
+        foreach ($lines as $i => $line) {
+            $amounts[$line['invoice_item_id']] = format_idr($totals['lines'][$i]['line_total']);
+        }
+
+        $uncredited = bcsub((string) $invoice['grand_total'], (string) $invoice['credit_total'], 2);
+
+        return [
+            'lines'  => $amounts,
+            'errors' => $errors,
+            'totals' => CalcPreview::formatTotals($totals),
+            'over'   => bccomp($totals['grand_total'], $uncredited, 2) > 0,
+        ];
     }
 
     /**
@@ -153,7 +188,8 @@ final class CreditNoteService
      *
      * @param int $invoiceId Invoice id.
      *
-     * @return list<array<string, mixed>> Invoice item rows plus credited_quantity, credited_amount, creditable_amount.
+     * @return list<array<string, mixed>> Invoice item rows plus credited_quantity, credited_amount, creditable_amount,
+     *                                    remaining_quantity (not yet credited, at least 0).
      */
     public function creditableLines(int $invoiceId): array
     {
@@ -167,10 +203,24 @@ final class CreditNoteService
                 'credited_quantity' => $done['quantity'],
                 'credited_amount'   => bcadd($done['line_total'], '0', 2),
                 'creditable_amount' => bcsub((string) $item['line_total'], $done['line_total'], 2),
+                'remaining_quantity' => self::positive(bcsub((string) $item['quantity'], (string) $done['quantity'], 3), 3),
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * A decimal, or 0 when it is negative (pure).
+     *
+     * @param string $value Decimal string.
+     * @param int    $scale Decimals.
+     *
+     * @return string
+     */
+    public static function positive(string $value, int $scale): string
+    {
+        return bccomp($value, '0', $scale) > 0 ? $value : bcadd('0', '0', $scale);
     }
 
     /**
@@ -218,13 +268,13 @@ final class CreditNoteService
 
                 if (DocumentTotals::isIncl($item) && bccomp($price, (string) $item['unit_price'], 6) === 0) {
                     $discountIncl = $item['discount_incl'] ?? null;
-                    $discountIncl = $discountIncl !== null ? (string) $discountIncl : DocumentTotals::inclFromExcl((string) $item['discount_amount'], $item['tax_rate']);
+                    $discountIncl = $discountIncl !== null ? (string) $discountIncl : DocumentTotals::inclFromExcl((string) $item['discount_amount'], $item['tax_rate'], null, $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null);
                     $credit = ['price_base' => 'INCL', 'unit_price_incl' => $item['unit_price_incl'], 'discount_incl' => $share($discountIncl)];
                 } else {
                     $credit = ['price_base' => 'EXCL', 'unit_price_incl' => null, 'discount_incl' => null, 'discount_amount' => $share((string) $item['discount_amount'])];
                 }
 
-                $amounts   = DocumentTotals::calculate([['quantity' => $quantity, 'unit_price' => $price, 'tax_rate' => $item['tax_rate']] + $credit]);
+                $amounts   = DocumentTotals::calculate([['quantity' => $quantity, 'unit_price' => $price, 'tax_rate' => $item['tax_rate'], 'dpp_num' => $item['dpp_num'] ?? null, 'dpp_den' => $item['dpp_den'] ?? null, 'tax_formula' => $item['tax_formula'] ?? null] + $credit]);
                 $lineTotal = $amounts['lines'][0]['line_total'];
                 $discount  = $amounts['lines'][0]['discount_amount'];
 
@@ -255,6 +305,9 @@ final class CreditNoteService
                 'discount_amount' => $discount,
                 'tax_rate'        => $item['tax_rate'],
                 'tax_code'        => $item['tax_code'],
+                'dpp_num'         => $item['dpp_num'] ?? null,
+                'dpp_den'         => $item['dpp_den'] ?? null,
+                'tax_formula'     => $item['tax_formula'] ?? null,
                 'price_base'      => $credit['price_base'],
                 'unit_price_incl' => $credit['unit_price_incl'],
                 'discount_incl'   => $credit['discount_incl'],

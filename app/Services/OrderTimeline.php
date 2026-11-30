@@ -36,7 +36,7 @@ final class OrderTimeline
             return [];
         }
 
-        $add($proposal['created_at'], 'PROPOSAL_CREATED', (string) $proposal['cpl_id'], $proposal['created_by']);
+        $add($proposal['created_at'], 'PROPOSAL_CREATED', \App\Models\ProposalModel::displayNumber($proposal, 'id'), $proposal['created_by']);
 
         $history = $db->table('proposal_status_history h')->select('h.*, s.code')
             ->join('client_proposal_status s', 's.id = h.to_status_id')

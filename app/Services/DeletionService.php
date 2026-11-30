@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\ActivityModel;
+use App\Models\AttachmentModel;
 use App\Models\ContactPersonModel;
 use App\Models\CustomerAddressModel;
 use App\Models\CustomerContactModel;
@@ -33,19 +35,21 @@ use RuntimeException;
 final class DeletionService
 {
     /**
-     * Deletable record types: model, child rows deleted with it (model => foreign key), page of the record.
+     * Deletable record types: model, child rows deleted with it (model => foreign key, or [foreign key, extra where]),
+     * page of the record. Open activities / tasks and the attachments go with a proposal or contract (completed
+     * activities stay as history); a restore brings back exactly the rows deleted with it.
      *
-     * @var array<string, array{model: class-string, children: array<class-string, string>, url: string}>
+     * @var array<string, array{model: class-string, children: array<class-string, string|array{0: string, 1: array<string, mixed>}>, url: string}>
      */
     public const TYPES = [
         'customer'       => ['model' => CustomerModel::class, 'children' => [CustomerContactModel::class => 'customer_id', CustomerAddressModel::class => 'customer_id'], 'url' => 'customers/{id}'],
         'contact'        => ['model' => ContactPersonModel::class, 'children' => [], 'url' => 'contacts/{id}'],
         'product'        => ['model' => ProductModel::class, 'children' => [ProductVariantModel::class => 'product_id'], 'url' => 'products/{id}'],
         'vendor'         => ['model' => VendorModel::class, 'children' => [], 'url' => 'vendors/{id}'],
-        'proposal'       => ['model' => ProposalModel::class, 'children' => [ProposalItemModel::class => 'proposal_id'], 'url' => 'proposals/{id}'],
+        'proposal'       => ['model' => ProposalModel::class, 'children' => [ProposalItemModel::class => 'proposal_id', ActivityModel::class => ['proposal_id', ['done_at' => null]], AttachmentModel::class => ['entity_id', ['entity_type' => 'proposal']]], 'url' => 'proposals/{id}'],
         'invoice'        => ['model' => InvoiceModel::class, 'children' => [InvoiceItemModel::class => 'invoice_id'], 'url' => 'invoices/{id}'],
         'purchase_order' => ['model' => PurchaseOrderModel::class, 'children' => [PurchaseOrderItemModel::class => 'purchase_order_id'], 'url' => 'purchase-orders/{id}'],
-        'contract'       => ['model' => \App\Models\ContractModel::class, 'children' => [], 'url' => 'contracts/{id}'],
+        'contract'       => ['model' => \App\Models\ContractModel::class, 'children' => [ActivityModel::class => ['contract_id', ['done_at' => null]], AttachmentModel::class => ['entity_id', ['entity_type' => 'contract']]], 'url' => 'contracts/{id}'],
     ];
 
     /** Master data types: deletable when no document references them (BaseModel::isInUse()). */
@@ -81,6 +85,71 @@ final class DeletionService
             'contract' => ($facts['status'] ?? '') !== 'DRAFT' ? 'Deletions.blockNotDraft' : (! empty($facts['linked']) ? 'Deletions.blockContractLinked' : null),
             default => null,
         };
+    }
+
+    /**
+     * Why a proposal cannot be discarded directly, or null (pure). Direct discard (no four-eyes) is only for a draft
+     * that never got a QUO number (placeholder number, never sent, nothing linked), by its creator or a user who sees
+     * every record; numbered drafts still go through a deletion request.
+     *
+     * @param array<string, mixed> $proposal Proposal row (cpl_id, created_by).
+     * @param array<string, mixed> $facts    facts('proposal', ...).
+     * @param int                  $userId   Current user.
+     * @param bool                 $viewAll  User has records.view_all.
+     *
+     * @return string|null Language key.
+     */
+    public static function discardBlock(array $proposal, array $facts, int $userId, bool $viewAll): ?string
+    {
+        if (! ProposalModel::isPlaceholder((string) ($proposal['cpl_id'] ?? ''))) {
+            return 'Deletions.discardNumbered';
+        }
+
+        if (($reason = self::blockReason('proposal', $facts)) !== null) {
+            return $reason;
+        }
+
+        return $viewAll || (int) ($proposal['created_by'] ?? 0) === $userId ? null : 'Deletions.discardNotOwn';
+    }
+
+    /**
+     * Discard a never-sent draft proposal at once (soft delete with its items, open activities and attachments).
+     * Recorded as an approved deletion request of the user, so it is in the trash and app_admin can restore it.
+     *
+     * @param int  $proposalId Proposal id.
+     * @param int  $userId     Current user.
+     * @param bool $viewAll    User has records.view_all.
+     *
+     * @return void
+     *
+     * @throws RuntimeException When the draft cannot be discarded.
+     */
+    public function discard(int $proposalId, int $userId, bool $viewAll): void
+    {
+        Transaction::run(function (BaseConnection $db) use ($proposalId, $userId, $viewAll): void {
+            $db->query('SELECT id FROM client_proposal_list WHERE id = ? FOR UPDATE', [$proposalId]);
+            $row = $this->record('proposal', $proposalId);
+
+            if (($block = self::discardBlock($row, $this->facts('proposal', $row), $userId, $viewAll)) !== null) {
+                throw new RuntimeException(lang($block));
+            }
+
+            if ($this->requests->pendingFor('proposal', $proposalId) !== null) {
+                throw new RuntimeException(lang('Deletions.alreadyPending'));
+            }
+
+            $children = $this->softDelete('proposal', $proposalId);
+
+            $id = $this->requests->insert([
+                'entity_type' => 'proposal', 'entity_id' => $proposalId, 'label' => mb_substr(self::label('proposal', $row), 0, 200),
+                'reason' => lang('Deletions.discardReason'), 'status' => 'APPROVED', 'requested_by' => $userId,
+                'decided_by' => $userId, 'decided_at' => date('Y-m-d H:i:s'), 'deleted_children' => json_encode($children),
+            ]);
+
+            if ($id === false) {
+                throw new ValidationFailed($this->requests->errors());
+            }
+        });
     }
 
     /**
@@ -300,7 +369,10 @@ final class DeletionService
             ],
             'invoice'        => ['status' => (string) $db->table('invoice_status')->where('id', $row['status_id'])->get()->getRow()?->code],
             'purchase_order' => ['status' => (string) $row['status']],
-            'contract'       => ['status' => (string) $row['status'], 'linked' => $db->table('client_proposal_list')->where(['contract_id' => $id, 'deleted_at' => null])->countAllResults() > 0],
+            // Linked: an order uses it (proposal, or the PO a supply contract was made from), or a stage was invoiced.
+            'contract'       => ['status' => (string) $row['status'], 'linked' => $db->table('client_proposal_list')->where(['contract_id' => $id, 'deleted_at' => null])->countAllResults() > 0
+                || $db->table('purchase_order')->where(['contract_id' => $id, 'deleted_at' => null])->countAllResults() > 0
+                || $db->table('invoice i')->join('contract_stage cs', 'cs.id = i.contract_stage_id')->where(['cs.contract_id' => $id, 'i.deleted_at' => null])->countAllResults() > 0],
             default          => [],
         };
     }
@@ -333,7 +405,7 @@ final class DeletionService
             'contact'        => ContactPersonModel::displayName($row),
             'product'        => $row['pl_sku'] . ' ' . up((string) $row['pl_title']),
             'vendor'         => up((string) $row['vd_name']),
-            'proposal'       => $row['cpl_id'] . ' ' . up((string) $row['cpl_proposal_title']),
+            'proposal'       => ProposalModel::displayNumber($row) . ' ' . up((string) $row['cpl_proposal_title']),
             'invoice'        => InvoiceModel::displayNumber($row),
             'purchase_order' => PurchaseOrderModel::displayNumber($row),
             'contract'       => \App\Models\ContractModel::displayNumber($row) . ' ' . up((string) $row['title']),
@@ -387,10 +459,11 @@ final class DeletionService
     {
         $children = [];
 
-        foreach (self::TYPES[$type]['children'] as $class => $foreignKey) {
-            $model = new $class();
+        foreach (self::TYPES[$type]['children'] as $class => $spec) {
+            [$foreignKey, $extra] = is_array($spec) ? $spec : [$spec, []];
+            $model                = new $class();
 
-            foreach ($model->where($foreignKey, $id)->findColumn('id') ?? [] as $childId) {
+            foreach ($model->where($foreignKey, $id)->where($extra)->findColumn('id') ?? [] as $childId) {
                 $model->delete((int) $childId);
                 $children[$class][] = (int) $childId;
             }

@@ -43,5 +43,11 @@ return [
     'blockProposalSent' => 'Hanya draf penawaran yang belum pernah dikirim yang dapat dihapus; batalkan saja.',
     'blockProposalLinked' => 'Penawaran sudah memiliki invoice, SPK atau pesanan pembelian.',
     'blockNotDraft' => 'Hanya draf yang dapat dihapus; gunakan void atau batal.',
-    'blockContractLinked' => 'Kontrak sudah memiliki pesanan.',
+    'blockContractLinked' => 'Kontrak sudah memiliki pesanan (penawaran atau pesanan pembelian) atau termin yang sudah ditagih.',
+    'discard' => 'Buang draf',
+    'discardConfirm' => 'Buang draf ini? Draf belum pernah dikirim dan belum bernomor; administrator aplikasi dapat memulihkannya dari tempat sampah.',
+    'discarded' => 'Draf dibuang.',
+    'discardReason' => 'Draf dibuang (belum pernah dikirim).',
+    'discardNumbered' => 'Draf ini sudah memiliki nomor penawaran; ajukan penghapusan atau batalkan saja.',
+    'discardNotOwn' => 'Hanya pembuat draf yang dapat membuangnya.',
 ];

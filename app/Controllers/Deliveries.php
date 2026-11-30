@@ -64,15 +64,21 @@ class Deliveries extends BaseController
 
         $note = $this->findOr404($this->model->withDetails(), $id);
 
+        $vendorQty = $this->vendorQuantities($id);
+        // Own-stock part of each line = delivered quantity − what vendors supply (at least 0).
+        $items = array_map(static fn (array $i): array => $i + ['own_qty' => isset($vendorQty[(int) $i['id']])
+            ? \App\Services\CreditNoteService::positive(bcsub((string) $i['quantity'], $vendorQty[(int) $i['id']], 3), 3)
+            : (string) $i['quantity']], (new DeliveryNoteItemModel())->forNote($id));
+
         return view('deliveries/show', [
             'note'      => $note,
-            'items'     => (new DeliveryNoteItemModel())->forNote($id),
+            'items'     => $items,
             'events'    => (new DeliveryEventModel())->forNote($id),
             'flow'      => (new \App\Services\OrderFlow())->forInvoice((int) $note['invoice_id']),
             'canManage' => user_can('deliveries.manage'),
             'dropship'  => user_can('purchases.view') ? (new \App\Services\PurchaseOrderService())->dropshipForDelivery($id) : [],
             'orders'    => user_can('purchases.view') ? (new \App\Models\PurchaseOrderModel())->withDetails()->where('purchase_order.delivery_note_id', $id)->orderBy('purchase_order.id')->findAll() : [],
-            'vendorQty' => $this->vendorQuantities($id),
+            'vendorQty' => $vendorQty,
             'dropReceipts' => user_can('purchases.view') ? (new \App\Models\GoodsReceiptModel())->select('goods_receipt.*, purchase_order.po_number, purchase_order.id AS po_id')
                 ->join('purchase_order', 'purchase_order.id = goods_receipt.purchase_order_id')->where('goods_receipt.delivery_note_id', $id)->findAll() : [],
         ]);

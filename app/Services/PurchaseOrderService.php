@@ -861,6 +861,7 @@ final class PurchaseOrderService
         $rows = array_values(array_filter($rows, static fn ($r): bool => is_array($r) && ((int) ($r['id'] ?? 0) > 0 || (int) ($r['product_id'] ?? 0) > 0)));
         $vendor  = $vendorId > 0 ? (new VendorModel())->find($vendorId) : null;
         $taxes   = $vendor !== null && (int) $vendor['is_pkp'] === 1 ? (new TaxRateModel())->validOn(date('Y-m-d')) : [];
+        $factors = $taxes !== [] ? (new TaxRateModel())->factorsOn(date('Y-m-d')) : [];
         $newIds  = [];
 
         foreach ($rows as $row) {
@@ -930,6 +931,9 @@ final class PurchaseOrderService
                 'discount_amount'  => '0',
                 'tax_code'         => $code === '' ? null : $code,
                 'tax_rate'         => $code === '' ? '0.00' : $taxes[$code],
+                'dpp_num'          => $factors[$code]['num'] ?? null,
+                'dpp_den'          => $factors[$code]['den'] ?? null,
+                'tax_formula'      => $factors[$code]['formula'] ?? null,
                 'price_base'       => 'EXCL',
             ];
         }
@@ -962,8 +966,8 @@ final class PurchaseOrderService
         foreach ($lines as $i => $line) {
             $data = ['purchase_order_id' => $poId] + array_intersect_key($line, array_flip([
                 'product_id', 'variant_id', 'proposal_item_id', 'delivery_note_item_id', 'item_title', 'item_description', 'unit_code', 'item_type',
-                'quantity', 'unit_price', 'discount_amount', 'tax_rate', 'tax_code', 'price_base',
-            ])) + ['tax_amount' => $totals['lines'][$i]['tax_amount'], 'line_total' => $totals['lines'][$i]['line_total']];
+                'quantity', 'unit_price', 'discount_amount', 'tax_rate', 'tax_code', 'dpp_num', 'dpp_den', 'tax_formula', 'price_base',
+            ])) + ['dpp_amount' => $totals['lines'][$i]['dpp_amount'], 'tax_amount' => $totals['lines'][$i]['tax_amount'], 'line_total' => $totals['lines'][$i]['line_total']];
 
             if ($line['id'] !== null) {
                 $kept[] = $line['id'];
@@ -1030,11 +1034,11 @@ final class PurchaseOrderService
      *
      * @param array<string, mixed> $totals Totals.
      *
-     * @return array{subtotal: string, tax_total: string, grand_total: string}
+     * @return array{subtotal: string, dpp_total: string|null, tax_total: string, grand_total: string}
      */
     private static function headerTotals(array $totals): array
     {
-        return ['subtotal' => $totals['subtotal'], 'tax_total' => $totals['tax_total'], 'grand_total' => $totals['grand_total']];
+        return ['subtotal' => $totals['subtotal'], 'dpp_total' => $totals['dpp_total'], 'tax_total' => $totals['tax_total'], 'grand_total' => $totals['grand_total']];
     }
 
     /**

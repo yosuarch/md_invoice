@@ -720,3 +720,6 @@ button[data-tip], a[data-tip], .btn[data-tip] { cursor: pointer; }
     .split-row .split-qty { flex: 1 1 auto; width: auto; }
     .split-row .split-source, .split-row .split-ship { flex: 1 1 100%; font-size: 1rem; }
 }
+
+/* Live calculation from the server (App.serverCalc): faint while the answer is on its way. */
+.calc-busy [data-total], .calc-busy [data-line-total], .calc-busy [data-line-amount], .calc-busy [data-ex], .calc-busy[data-sum], [data-sum].calc-busy { opacity: .55; transition: opacity .15s; }

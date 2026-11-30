@@ -7,6 +7,7 @@
 $isEdit = $row !== [];
 $title  = lang($isEdit ? 'Settings.lookupEditTitle' : 'Settings.lookupAddTitle', [$def['title']]);
 $action = $isEdit ? site_url("settings/lookups/{$type}/{$row['id']}") : site_url("settings/lookups/{$type}");
+$preview = array_filter(array_column($def['fields'], 'preview')) !== [];
 ?>
 <?= $this->extend('layouts/app_layout') ?>
 
@@ -21,7 +22,7 @@ $action = $isEdit ? site_url("settings/lookups/{$type}/{$row['id']}") : site_url
 
 <div class="card shadow-sm" style="max-width: 820px">
     <div class="card-body">
-        <form action="<?= $action ?>" method="post" class="row g-3" novalidate>
+        <form action="<?= $action ?>" method="post" class="row g-3" novalidate<?= $preview ? ' id="lookup-form"' : '' ?>>
             <?= csrf_field() ?>
             <?php foreach ($def['fields'] as $name => $field) : ?>
                 <?php
@@ -53,12 +54,15 @@ $action = $isEdit ? site_url("settings/lookups/{$type}/{$row['id']}") : site_url
                         <textarea class="form-control<?= invalid($name) ?>" id="<?= $id ?>" name="<?= $id ?>" rows="2"><?= esc(form_value($name, $row)) ?></textarea>
                     <?php else : ?>
                         <input type="<?= esc($field['type'], 'attr') ?>"
-                               class="form-control<?= $name === 'code' ? ' font-monospace text-uppercase' : '' ?><?= invalid($name) ?>"
+                               class="form-control<?= $name === 'code' || ! empty($field['preview']) ? ' font-monospace' : '' ?><?= $name === 'code' ? ' text-uppercase' : '' ?><?= invalid($name) ?>"
                                id="<?= $id ?>" name="<?= $id ?>" value="<?= esc(form_value($name, $row)) ?>"
                                <?= isset($field['step']) ? 'step="' . esc($field['step'], 'attr') . '"' : '' ?>
                                <?= $locked ? 'readonly' : '' ?>>
                     <?php endif ?>
                     <?= field_error($name) ?>
+                    <?php if (! empty($field['preview'])) : ?>
+                        <div class="small mt-1" data-formula-preview data-url="<?= site_url('api/calc/' . $field['preview']) ?>" aria-live="polite"></div>
+                    <?php endif ?>
                     <?php if ($locked) : ?>
                         <div class="form-text"><?= lang('Settings.codesFixed') ?></div>
                     <?php elseif (! empty($field['help'])) : ?>
@@ -75,3 +79,9 @@ $action = $isEdit ? site_url("settings/lookups/{$type}/{$row['id']}") : site_url
 </div>
 
 <?= $this->endSection() ?>
+
+<?php if ($preview) : ?>
+    <?= $this->section('pageScripts') ?>
+    <script src="<?= asset_url('assets/js/tax-formula-form.js') ?>"></script>
+    <?= $this->endSection() ?>
+<?php endif ?>

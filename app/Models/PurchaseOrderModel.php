@@ -16,7 +16,7 @@ class PurchaseOrderModel extends BaseModel
     protected array $lowercase = ['confirmed_by_name'];
     protected $allowedFields  = [
         'po_number', 'vendor_id', 'contract_id', 'proposal_id', 'delivery_note_id', 'order_date', 'expected_date', 'ship_to', 'ship_address', 'status',
-        'subtotal', 'tax_total', 'grand_total', 'vendor_reference', 'vendor_tax_invoice_number', 'notes',
+        'subtotal', 'dpp_total', 'tax_total', 'grand_total', 'vendor_reference', 'vendor_tax_invoice_number', 'notes',
         'sent_at', 'confirmed_at', 'confirmed_by_name', 'confirmed_date', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'created_by',
     ];
     protected array $nullable = ['contract_id', 'proposal_id', 'delivery_note_id', 'expected_date', 'ship_address', 'vendor_reference', 'vendor_tax_invoice_number', 'notes', 'sent_at', 'confirmed_at', 'confirmed_by_name', 'confirmed_date', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'created_by'];

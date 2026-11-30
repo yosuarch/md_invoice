@@ -14,7 +14,7 @@ use App\Models\InvoiceModel;
 $iid        = (int) $invoice['id'];
 $number     = InvoiceModel::displayNumber($invoice);
 $balance    = InvoiceModel::balance($invoice);
-$uncredited = bcsub((string) $invoice['grand_total'], (string) $invoice['credit_total'], 2);
+$uncredited = InvoiceModel::uncredited($invoice);
 $old        = old('lines', null, false);
 $old        = is_array($old) ? $old : [];
 $errors     = form_errors();
@@ -37,7 +37,7 @@ $reasonType = form_value('reason_type');
     <?= lang('CreditNotes.info', [esc(format_idr(bccomp($balance, '0', 2) > 0 ? $balance : '0'))]) ?>
 </div>
 
-<form action="<?= site_url("invoices/{$iid}/credit-notes") ?>" method="post" novalidate id="credit-note-form" data-balance="<?= esc($uncredited, 'attr') ?>">
+<form action="<?= site_url("invoices/{$iid}/credit-notes") ?>" method="post" novalidate id="credit-note-form" data-calc-url="<?= site_url("api/calc/credit-note/{$iid}") ?>">
     <?= csrf_field() ?>
 
     <div class="card shadow-sm mb-3">
@@ -83,12 +83,10 @@ $reasonType = form_value('reason_type');
                         <?php
                         $lid       = (int) $line['id'];
                         $done      = bccomp((string) $line['creditable_amount'], '0', 2) <= 0;
-                        $remaining = bcsub((string) $line['quantity'], (string) $line['credited_quantity'], 3);
+                        $remaining = (string) $line['remaining_quantity'];
                         ?>
-                        <tr data-credit-line data-quantity="<?= esc((string) $line['quantity'], 'attr') ?>" data-discount="<?= esc((string) $line['discount_amount'], 'attr') ?>"
-                            data-tax-rate="<?= esc((string) $line['tax_rate'], 'attr') ?>" data-remaining="<?= esc(bccomp($remaining, '0', 3) > 0 ? $remaining : '0', 'attr') ?>"
-                            data-price="<?= esc(decimal_input($line['unit_price']), 'attr') ?>" data-base="<?= esc((string) $line['price_base'], 'attr') ?>"
-                            data-price-incl="<?= esc((string) ($line['unit_price_incl'] ?? ''), 'attr') ?>" data-discount-incl="<?= esc((string) ($line['discount_incl'] ?? ''), 'attr') ?>" class="<?= isset($errors['lines.' . $lid]) ? 'table-danger' : '' ?>">
+                        <tr data-credit-line="<?= $lid ?>" data-remaining="<?= esc($remaining, 'attr') ?>"
+                            data-price="<?= esc(decimal_input($line['unit_price']), 'attr') ?>" class="<?= isset($errors['lines.' . $lid]) ? 'table-danger' : '' ?>">
                             <td class="ps-3 line-title">
                                 <?= esc(up($line['item_title'])) ?>
                                 <div class="small text-body-secondary"><?= esc(item_type_label($line['item_type'])) ?><?= (float) $line['discount_amount'] > 0 ? ' · ' . esc(lang('CreditNotes.discountShort', [format_idr($line['discount_amount'])])) : '' ?></div>
@@ -99,7 +97,7 @@ $reasonType = form_value('reason_type');
                                        value="<?= esc((string) ($old[$lid]['quantity'] ?? '')) ?>" placeholder="0" data-field="quantity" aria-label="<?= esc(lang('CreditNotes.qtyToCredit'), 'attr') ?>"<?= $done ? ' disabled' : '' ?>></td>
                             <td><input type="number" class="form-control form-control-sm text-end" name="lines[<?= $lid ?>][unit_price]" min="0" max="<?= esc(decimal_input($line['unit_price']), 'attr') ?>" step="any"
                                        value="<?= esc((string) ($old[$lid]['unit_price'] ?? decimal_input($line['unit_price']))) ?>" data-field="unit_price" aria-label="<?= esc(lang('App.unitPrice'), 'attr') ?>"<?= $done ? ' disabled' : '' ?>></td>
-                            <td class="text-end small text-nowrap"><?= esc(rtrim(rtrim((string) $line['tax_rate'], '0'), '.')) ?>%</td>
+                            <td class="text-end small text-nowrap"><?= esc(\App\Models\TaxRateModel::label('', (string) $line['tax_rate'], $line['dpp_num'] ?? null, $line['dpp_den'] ?? null, $line['tax_formula'] ?? null)) ?></td>
                             <td class="text-end text-nowrap pe-3" data-line-amount><?= $done ? '<span class="small text-body-secondary">' . esc(lang('CreditNotes.fullyCredited')) . '</span>' : 'Rp 0,00' ?></td>
                         </tr>
                     <?php endforeach ?>
@@ -119,9 +117,10 @@ $reasonType = form_value('reason_type');
                 </tbody>
                 <tfoot>
                     <tr><td colspan="6" class="text-end text-body-secondary small border-0 pb-0"><?= lang('App.subtotal') ?></td><td class="text-end text-nowrap pe-3 border-0 pb-0" data-total="subtotal">Rp 0,00</td></tr>
-                    <tr><td colspan="6" class="text-end text-body-secondary small border-0 py-0"><?= lang('Proposals.taxPpn') ?></td><td class="text-end text-nowrap pe-3 border-0 py-0" data-total="tax">Rp 0,00</td></tr>
-                    <tr><td colspan="6" class="text-end text-body-secondary small border-0 pt-0"><?= lang('Invoices.shipping') ?></td><td class="text-end text-nowrap pe-3 border-0 pt-0" data-total="shipping">Rp 0,00</td></tr>
-                    <tr class="table-light"><td colspan="6" class="text-end fw-semibold"><?= lang('CreditNotes.total') ?></td><td class="text-end text-nowrap fw-bold pe-3" data-total="grand">Rp 0,00</td></tr>
+                    <tr data-total-row="dpp_total" hidden><td colspan="6" class="text-end text-body-secondary small border-0 py-0"><?= lang('App.dppOther') ?></td><td class="text-end text-nowrap small text-body-secondary pe-3 border-0 py-0" data-total="dpp_total"></td></tr>
+                    <tr><td colspan="6" class="text-end text-body-secondary small border-0 py-0"><?= lang('Proposals.taxPpn') ?></td><td class="text-end text-nowrap pe-3 border-0 py-0" data-total="tax_total">Rp 0,00</td></tr>
+                    <tr><td colspan="6" class="text-end text-body-secondary small border-0 pt-0"><?= lang('Invoices.shipping') ?></td><td class="text-end text-nowrap pe-3 border-0 pt-0" data-total="shipping_cost">Rp 0,00</td></tr>
+                    <tr class="table-light"><td colspan="6" class="text-end fw-semibold"><?= lang('CreditNotes.total') ?></td><td class="text-end text-nowrap fw-bold pe-3" data-total="grand_total">Rp 0,00</td></tr>
                     <tr><td colspan="7" class="text-end text-danger small border-0" data-over hidden><i class="bi bi-exclamation-triangle me-1"></i><?= lang('CreditNotes.overInvoice') ?></td></tr>
                 </tfoot>
             </table>

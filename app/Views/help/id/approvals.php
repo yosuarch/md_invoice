@@ -19,4 +19,4 @@
 <?php endif ?>
 
 <h2 id="deletions">Penghapusan dengan persetujuan</h2>
-<p>Hanya data yang belum dipakai (sekolah, kontak, produk, pemasok) dan draf tanpa nomor dapat dihapus. App administrator <strong>mengajukan</strong> penghapusan dengan alasan; pengguna lain dengan hak persetujuan <strong>menyetujui atau menolak</strong> (empat mata). Data yang dihapus masuk <strong>Tempat sampah</strong> dan dapat dipulihkan.</p>
+<p>Hanya data yang belum dipakai (sekolah, kontak, produk, pemasok) dan draf tanpa nomor dapat dihapus. Draf penawaran yang belum pernah dikirim (belum bernomor) cukup <strong>dibuang</strong> oleh pembuatnya. Selain itu: app administrator <strong>mengajukan</strong> penghapusan dengan alasan; pengguna lain dengan hak persetujuan <strong>menyetujui atau menolak</strong> (empat mata). Data yang dihapus masuk <strong>Tempat sampah</strong> dan dapat dipulihkan.</p>

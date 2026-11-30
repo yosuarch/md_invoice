@@ -14,14 +14,14 @@ foreach ($items as $item) {
 ?>
 <?= $this->extend('layouts/app_layout') ?>
 
-<?= $this->section('title') ?><?= esc(lang('Bundle.title', [$proposal['cpl_id']])) ?><?= $this->endSection() ?>
+<?= $this->section('title') ?><?= esc(lang('Bundle.title', [\App\Models\ProposalModel::displayNumber($proposal)])) ?><?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
 
 <?= view('components/page_header', [
-    'title'      => lang('Bundle.title', [$proposal['cpl_id']]),
+    'title'      => lang('Bundle.title', [\App\Models\ProposalModel::displayNumber($proposal)]),
     'subtitle'   => up($proposal['cpl_proposal_title']),
-    'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [$proposal['cpl_id'], site_url('proposals/' . $pid)], [lang('Bundle.button'), '']],
+    'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [\App\Models\ProposalModel::displayNumber($proposal), site_url('proposals/' . $pid)], [lang('Bundle.button'), '']],
 ]) ?>
 
 <form action="<?= site_url("proposals/{$pid}/bundle/pdf") ?>" method="get" target="_blank" hx-boost="false" id="bundle-form">

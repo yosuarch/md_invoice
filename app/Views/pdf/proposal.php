@@ -2,6 +2,7 @@
 /**
  * Surat Penawaran Harga (proposal / quotation) PDF.
  *
+ * @var array<string, mixed>|null $wh Estimated treasurer withholding (WithholdingEstimate::summary()).
  * @var array<string, mixed>       $proposal Proposal with details (payment_term_code, due_days, shipment_name, ...).
  * @var list<array<string, mixed>> $items
  * @var array<string, mixed>       $customer
@@ -68,6 +69,7 @@ $conditions = array_filter([
                 <?php endif ?>
                 <tr><td>PPN</td><td class="right nowrap"><?= esc(format_idr($proposal['tax_total'])) ?></td></tr>
                 <tr class="grand"><td>Total penawaran</td><td class="right nowrap"><?= esc(format_idr($proposal['grand_total'])) ?></td></tr>
+                <?= pdf_part('withholding', ['wh' => $wh ?? null, 'note' => null]) ?>
             </table>
         </td>
     </tr>

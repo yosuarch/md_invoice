@@ -41,6 +41,8 @@ $newUrl    = site_url('proposals/new' . ($customer !== null ? '?customer=' . $cu
                 <option value="open"<?= $filters['status'] === 'open' ? ' selected' : '' ?>><?= lang('Proposals.statusOpen') ?></option>
                 <option value="to_invoice"<?= $filters['status'] === 'to_invoice' ? ' selected' : '' ?>><?= lang('Proposals.statusToInvoice') ?></option>
                 <option value="price_pending"<?= $filters['status'] === 'price_pending' ? ' selected' : '' ?>><?= lang('Proposals.statusPricePending') ?></option>
+                <option value="to_approve"<?= $filters['status'] === 'to_approve' ? ' selected' : '' ?>><?= lang('Proposals.filterToApprove') ?></option>
+                <option value="expiring"<?= $filters['status'] === 'expiring' ? ' selected' : '' ?>><?= lang('Proposals.filterExpiring') ?></option>
                 <?php foreach (array_keys(ProposalWorkflow::LABELS) as $code) : ?>
                     <option value="<?= $code ?>"<?= $filters['status'] === $code ? ' selected' : '' ?>><?= esc(ProposalWorkflow::label($code)) ?></option>
                 <?php endforeach ?>
@@ -86,7 +88,7 @@ $newUrl    = site_url('proposals/new' . ($customer !== null ? '?customer=' . $cu
                     <?php $expired = $p['valid_until'] !== null && $p['valid_until'] < $today && in_array($p['status_code'], ProposalWorkflow::OPEN, true) ?>
                     <tr class="position-relative">
                         <td class="text-nowrap">
-                            <a href="<?= site_url('proposals/' . $p['id']) ?>" class="fw-semibold font-monospace text-decoration-none stretched-link"><?= esc($p['cpl_id']) ?></a>
+                            <a href="<?= site_url('proposals/' . $p['id']) ?>" class="fw-semibold font-monospace text-decoration-none stretched-link"><?= esc(\App\Models\ProposalModel::displayNumber($p)) ?></a>
                         </td>
                         <td>
                             <div class="fw-semibold"><?= esc(up($p['customer_name'])) ?></div>

@@ -14,7 +14,7 @@ class InvoiceItemModel extends BaseModel
     protected array $lowercase = ['item_title'];
     protected $allowedFields = [
         'invoice_id', 'product_id', 'variant_id', 'item_title', 'item_description', 'unit_code', 'item_type', 'quantity', 'unit_price',
-        'discount_amount', 'tax_rate', 'tax_code', 'price_base', 'unit_price_incl', 'discount_incl', 'tax_amount', 'line_total',
+        'discount_amount', 'tax_rate', 'tax_code', 'dpp_num', 'dpp_den', 'tax_formula', 'dpp_amount', 'price_base', 'unit_price_incl', 'discount_incl', 'tax_amount', 'line_total',
     ];
     protected array $nullable = [];
 

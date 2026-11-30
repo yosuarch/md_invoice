@@ -5,6 +5,7 @@
  *
  * @var array<string, mixed>       $contract  ContractModel::withDetails() row.
  * @var array<string, mixed>       $usage     ContractService::usage().
+ * @var array<string, mixed>|null  $wh        Estimated treasurer withholding on the value (customer contracts with a value).
  * @var list<array<string, mixed>> $callOffs  Proposals of the contract (withDetails; customer contracts).
  * @var list<array<string, mixed>> $purchaseOrders Purchase orders of the contract (vendor contracts).
  * @var list<array<string, mixed>> $addenda
@@ -17,6 +18,7 @@
  * @var list<array<string, mixed>> $stages    Payment stages (PROJECT).
  * @var array<int, string|null>    $stageBlocks Stage id => why it cannot be invoiced.
  * @var array<string, mixed>|null  $project   Approved project proposal (PROJECT).
+ * @var array<string, mixed>       $stagePlan ContractStageService::planAmounts(): amount per stage, percent total.
  */
 
 use App\Models\ContractModel;
@@ -137,8 +139,10 @@ $row = static fn (string $label, string $value): string => '<dt class="col-5 tex
         </div>
         <?php endif ?>
 
+        <?= view('components/withholding_summary', ['wh' => $wh, 'note' => lang('Contracts.whEstimateNote')], ['saveData' => false]) ?>
+
         <?php if ($contract['party_type'] === 'CUSTOMER' && ($stages !== [] || $contract['status'] === 'DRAFT')) : ?>
-            <?= view('contracts/_stages', ['contract' => $contract, 'stages' => $stages, 'stageBlocks' => $stageBlocks, 'project' => $project, 'state' => $state]) ?>
+            <?= view('contracts/_stages', ['contract' => $contract, 'stages' => $stages, 'stagePlan' => $stagePlan, 'stageBlocks' => $stageBlocks, 'project' => $project, 'state' => $state]) ?>
         <?php endif ?>
         <?php if ($contract['party_type'] !== 'OTHER' && ($prices !== [] || $contract['status'] === 'DRAFT')) : ?>
             <?= view('contracts/_prices', ['contract' => $contract, 'prices' => $prices]) ?>
@@ -176,7 +180,7 @@ $row = static fn (string $label, string $value): string => '<dt class="col-5 tex
                         <?php $closeIds = array_merge(...array_map(static fn (array $p): array => $p, $close ?: [[]])) ?>
                         <?php foreach ($callOffs as $p) : ?>
                             <tr>
-                                <td><a href="<?= site_url('proposals/' . $p['id']) ?>" class="fw-semibold font-monospace text-reset text-decoration-none"><?= esc($p['cpl_id']) ?></a>
+                                <td><a href="<?= site_url('proposals/' . $p['id']) ?>" class="fw-semibold font-monospace text-reset text-decoration-none"><?= esc(\App\Models\ProposalModel::displayNumber($p)) ?></a>
                                     <div class="small"><?= esc(up($p['cpl_proposal_title'])) ?></div>
                                     <?php if (in_array((int) $p['id'], $closeIds, true)) : ?><span class="badge bg-warning-subtle text-warning-emphasis border"><?= lang('Contracts.closeBadge') ?></span><?php endif ?></td>
                                 <td class="small text-nowrap"><?= esc(format_date($p['created_at'])) ?></td>

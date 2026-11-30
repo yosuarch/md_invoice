@@ -24,4 +24,6 @@ return [
     'contractWarn' => 'Contract {0} ({1}) has nearly reached its value.',
     'contractFull' => 'Contract {0} ({1}) has reached its value.',
     'contractExpired' => 'Contract {0} ({1}) has ended.',
+    'proposalToApprove' => '{0} ({1}) for {2} was sent: {3}, waiting for your approval.',
+    'proposalExpiring' => 'Proposal {0} ({1}) expires on {2}.',
 ];

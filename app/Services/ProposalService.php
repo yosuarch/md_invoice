@@ -16,7 +16,7 @@ use RuntimeException;
 
 /**
  * Proposal (quotation) operations. Every write runs in one transaction:
- * number from document_sequence (QUO), item lines copied from products, totals computed with
+ * placeholder number while a never-sent draft and the QUO number from document_sequence on the first send, item lines copied from products, totals computed with
  * DocumentTotals, and each status change logged in proposal_status_history.
  */
 final class ProposalService
@@ -74,7 +74,7 @@ final class ProposalService
             $totals  = DocumentTotals::calculate($lines);
 
             $id = $this->proposals->insert($header + [
-                'cpl_id'            => (new DocumentSequence())->next('QUO'),
+                'cpl_id'            => ProposalModel::DRAFT_PREFIX . bin2hex(random_bytes(8)),
                 'status_id'         => $draftId,
                 'status_updated_by' => $userId,
                 'status_updated_at' => $now,
@@ -127,8 +127,10 @@ final class ProposalService
             }
 
             $totals = DocumentTotals::calculate($lines);
+            // A new validity date gets its own expiry reminder (proposals:check).
+            $reset  = ($header['valid_until'] ?? null) !== ($this->proposals->find($id)['valid_until'] ?? null) ? ['reminded_expiry_on' => null] : [];
 
-            if (! $this->proposals->update($id, $header + $this->headerTotals($totals) + ['id' => $id])) {
+            if (! $this->proposals->update($id, $header + $reset + $this->headerTotals($totals) + ['id' => $id])) {
                 throw new ValidationFailed($this->proposals->errors());
             }
 
@@ -202,7 +204,14 @@ final class ProposalService
             $fromId = $this->statuses->idForCode($from);
             $toId   = $this->statuses->idForCode($to);
 
-            $this->proposals->update($id, [
+            // First send: the draft gets its QUO number now (drafts discarded before leave no gap).
+            $number = null;
+
+            if ($to === ProposalWorkflow::PROPOSE && ProposalModel::isPlaceholder((string) $this->proposals->find($id)['cpl_id'])) {
+                $number = (new DocumentSequence())->next('QUO');
+            }
+
+            $this->proposals->update($id, ($number !== null ? ['id' => $id, 'cpl_id' => $number] : []) + [
                 'status_id'         => $toId,
                 'status_updated_by' => $userId,
                 'status_updated_at' => date('Y-m-d H:i:s'),
@@ -214,6 +223,11 @@ final class ProposalService
                 (new ProposalRevisions())->record($id, $to, $note, $userId, $to === ProposalWorkflow::STORE_APPROVE);
             }
 
+            // Sent (again): follow-up call for the rep, and management knows a proposal waits for approval.
+            if ($to === ProposalWorkflow::PROPOSE) {
+                $this->afterSend($id, $userId);
+            }
+
             // Approved again after a change while an SPK exists: the change becomes an Adendum SPK.
             if ($to === ProposalWorkflow::STORE_APPROVE) {
                 $request = $this->history->where(['proposal_id' => $id, 'to_status_id' => $this->statuses->idForCode(ProposalWorkflow::UNDER_REVIEW)])->orderBy('id', 'DESC')->first();
@@ -222,6 +236,152 @@ final class ProposalService
 
             return ProposalWorkflow::label($to);
         });
+    }
+
+    /**
+     * Automations after a proposal was sent (DRAFT / UNDER_REVIEW → PROPOSE), inside the status transaction:
+     * one open follow-up call for the proposal's owner (unless one is open already), due after
+     * Config\Documents::$proposalFollowUpDays, and an in-app notification for everyone who approves proposals.
+     *
+     * @param int $id     Proposal id.
+     * @param int $userId User who sent it.
+     *
+     * @return void
+     */
+    private function afterSend(int $id, int $userId): void
+    {
+        $proposal = $this->proposals->withDetails()->find($id);
+
+        if ($proposal === null) {
+            return;
+        }
+
+        $number = ProposalModel::displayNumber($proposal, 'id');
+        $title  = up((string) $proposal['cpl_proposal_title']);
+        $days   = config(\Config\Documents::class)->proposalFollowUpDays;
+
+        $open = (new \App\Models\ActivityModel())->where(['proposal_id' => $id, 'done_at' => null])->where('due_on IS NOT NULL', null, false)->countAllResults();
+
+        if ($days > 0 && $open === 0) {
+            (new ActivityService(canAssign: true))->save(null, [
+                'proposal_id'   => $id,
+                'customer_id'   => $proposal['customer_id'],
+                'activity_type' => 'CALL',
+                'subject'       => mb_substr(lang('Proposals.followUpSubject', [$number, $title], 'id'), 0, 200),
+                'due_on'        => date('Y-m-d', strtotime("+{$days} days")),
+                'assigned_to'   => $this->owner($proposal, $userId),
+            ], $userId);
+        }
+
+        (new NotificationService())->notifyPermission(
+            'proposals.approve',
+            'proposalToApprove',
+            [$number, $title, up((string) $proposal['customer_name']), format_idr($proposal['grand_total'], 0)],
+            'proposals/' . $id,
+            $userId,
+        );
+    }
+
+    /**
+     * Whether a proposal needs its expiry reminder today (pure): sent and waiting for the school (PROPOSE /
+     * UNDER_REVIEW), valid until today or within $days days, not reminded yet for this validity date.
+     *
+     * @param array{status_code: string, valid_until: ?string, reminded_expiry_on: ?string} $proposal
+     * @param string $today Y-m-d.
+     * @param int    $days  Notice period in days (Config\Documents::$proposalExpiryNoticeDays).
+     *
+     * @return bool
+     */
+    public static function expiryReminderDue(array $proposal, string $today, int $days): bool
+    {
+        $until = $proposal['valid_until'] ?? null;
+
+        return $days > 0
+            && in_array($proposal['status_code'], [ProposalWorkflow::PROPOSE, ProposalWorkflow::UNDER_REVIEW], true)
+            && $until !== null && $until !== ''
+            && $until >= $today
+            && $until <= date('Y-m-d', strtotime($today . " +{$days} days"))
+            && empty($proposal['reminded_expiry_on']);
+    }
+
+    /**
+     * Daily job (`php spark proposals:check`): a HIGH reminder task (due on the expiry date) for the owner of every
+     * sent proposal that expires soon, plus an in-app notification; once per validity date. Nothing is cancelled
+     * automatically: staff call the school, extend the validity (new revision) or close the proposal.
+     *
+     * @param string|null $today Y-m-d (default today).
+     *
+     * @return int Number of reminders created.
+     */
+    public function checkExpiring(?string $today = null): int
+    {
+        $today = $today ?? date('Y-m-d');
+        $days  = config(\Config\Documents::class)->proposalExpiryNoticeDays;
+        $count = 0;
+
+        if ($days <= 0) {
+            return 0;
+        }
+
+        $rows = $this->proposals->withDetails()
+            ->whereIn('client_proposal_status.code', [ProposalWorkflow::PROPOSE, ProposalWorkflow::UNDER_REVIEW])
+            ->where('client_proposal_list.valid_until >=', $today)
+            ->where('client_proposal_list.valid_until <=', date('Y-m-d', strtotime($today . " +{$days} days")))
+            ->where('client_proposal_list.reminded_expiry_on', null)
+            ->findAll();
+
+        foreach ($rows as $p) {
+            if (! self::expiryReminderDue($p, $today, $days)) {
+                continue;
+            }
+
+            Transaction::run(function () use ($p, $today): void {
+                $owner  = $this->owner($p, (int) ($p['created_by'] ?? 0));
+                $number = ProposalModel::displayNumber($p, 'id');
+                $title  = up((string) $p['cpl_proposal_title']);
+
+                if ($owner > 0) {
+                    (new \App\Models\ActivityModel())->insert([
+                        'customer_id'   => $p['customer_id'],
+                        'proposal_id'   => $p['id'],
+                        'contract_id'   => $p['contract_id'],
+                        'activity_type' => 'TASK',
+                        'priority'      => 'HIGH',
+                        'subject'       => mb_substr(lang('Proposals.expirySubject', [$number, $title, format_date_id($p['valid_until'])], 'id'), 0, 200),
+                        'due_on'        => $p['valid_until'],
+                        'assigned_to'   => $owner,
+                        'created_by'    => $owner,
+                    ]);
+                    (new NotificationService())->notifyUser($owner, 'proposalExpiring', [$number, $title, format_date($p['valid_until'])], 'proposals/' . $p['id']);
+                }
+
+                $this->proposals->update((int) $p['id'], ['id' => (int) $p['id'], 'reminded_expiry_on' => $today]);
+            });
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Who follows a proposal up: the login account of its sales rep, else the given user.
+     *
+     * @param array<string, mixed> $proposal Proposal row (sales_rep_id).
+     * @param int                  $fallback User id when the rep has no account.
+     *
+     * @return int
+     */
+    public function owner(array $proposal, int $fallback): int
+    {
+        if (! empty($proposal['sales_rep_id'])) {
+            $userId = (int) ((new \App\Models\SalesRepModel())->find((int) $proposal['sales_rep_id'])['user_id'] ?? 0);
+
+            if ($userId > 0) {
+                return $userId;
+            }
+        }
+
+        return $fallback;
     }
 
     /**
@@ -323,7 +483,7 @@ final class ProposalService
                 (new NotificationService())->notifyUser(
                     (int) $proposal['created_by'],
                     $approve ? NotificationService::PRICE_APPROVED : NotificationService::PRICE_REJECTED,
-                    [$proposal['cpl_id'], $note],
+                    [ProposalModel::displayNumber($proposal, 'id'), $note],
                     'proposals/' . $id,
                 );
             }
@@ -381,10 +541,66 @@ final class ProposalService
         (new NotificationService())->notifyPermission(
             'prices.override',
             NotificationService::PRICE_APPROVAL_REQUESTED,
-            [$proposal['cpl_id'], up((string) $proposal['cpl_proposal_title']), (string) count($flagged)],
+            [ProposalModel::displayNumber($proposal, 'id'), up((string) $proposal['cpl_proposal_title']), (string) count($flagged)],
             'proposals/' . $id,
             $userId,
         );
+    }
+
+    /**
+     * New lines for a proposal form from earlier lines or a contract's agreed prices (duplicate / call-off prefill):
+     * product data and prices are read again (current list price, or the contract's agreed price excl. tax), never
+     * copied from the old document (database.md §11.3). Title, description and quantity are taken from the source
+     * row. Inactive or deleted products / variants are skipped.
+     *
+     * @param list<array{product_id: int|string, variant_id?: int|string|null, quantity?: string, item_title?: string, item_description?: string|null}> $sources
+     * @param int|null $contractId Contract whose agreed prices apply.
+     * @param string   $date       Date for the tax rate (Y-m-d).
+     *
+     * @return array{lines: list<array<string, mixed>>, skipped: int} Lines in lineDefaults() shape plus quantity, item_title, item_description, contract_price.
+     */
+    public function copyLines(array $sources, ?int $contractId, string $date): array
+    {
+        $ids = array_values(array_unique(array_map(static fn (array $r): int => (int) $r['product_id'], $sources)));
+        $map = $contractId !== null ? (new \App\Models\ContractPriceModel())->priceMap($contractId) : [];
+        $by  = [];
+
+        foreach ((new \App\Models\ProductModel())->lineDefaults(['ids' => $ids], $date) as $p) {
+            $by[$p['id'] . ':' . (int) $p['variant_id']] = $p;
+        }
+
+        $lines   = [];
+        $skipped = 0;
+
+        foreach ($sources as $src) {
+            $variant = (int) ($src['variant_id'] ?? 0);
+            $product = $by[(int) $src['product_id'] . ':' . $variant] ?? null;
+
+            // A product that got variants since: the old product-level line cannot be reused.
+            $hasVariants = $variant === 0 && array_filter($by, static fn (array $p): bool => $p['id'] === (int) $src['product_id'] && $p['variant_id'] !== null && $p['is_active']) !== [];
+
+            if ($product === null || ! $product['is_active'] || $hasVariants) {
+                $skipped++;
+
+                continue;
+            }
+
+            $agreed = ContractService::agreedPrice($map, (int) $product['id'], $product['variant_id']);
+
+            if ($agreed !== null) {
+                $product['unit_price']     = $agreed;
+                $product['price_incl_tax'] = false;
+            }
+
+            $lines[] = $product + [
+                'quantity'         => (string) ($src['quantity'] ?? '1'),
+                'item_title'       => (string) ($src['item_title'] ?? '') !== '' ? (string) $src['item_title'] : $product['title'],
+                'item_description' => array_key_exists('item_description', $src) ? (string) $src['item_description'] : $product['description'],
+                'contract_price'   => $agreed !== null,
+            ];
+        }
+
+        return ['lines' => $lines, 'skipped' => $skipped];
     }
 
     /**
@@ -560,6 +776,7 @@ final class ProposalService
     {
         return [
             'subtotal'       => $totals['subtotal'],
+            'dpp_total'      => $totals['dpp_total'],
             'discount_total' => $totals['discount_total'],
             'tax_total'      => $totals['tax_total'],
             'grand_total'    => $totals['grand_total'],

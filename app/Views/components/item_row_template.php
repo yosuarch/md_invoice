@@ -5,9 +5,12 @@
  * defaults from the product and can be changed per line (Dolibarr style); the price can be typed excl. or incl. tax
  * (price_base). The description (special request / custom text) is copied from the product and editable per line.
  *
- * @var array<string, string>|null $taxes Tax codes valid today => rate (App\Services\LineTax::options()); empty = not PKP.
+ * Amounts, hints and warnings are filled from the server (api/calc/lines); tax_rate / dpp_num / dpp_den / tax_formula hold the
+ * values the line was copied with (kept while orig_tax_code is still chosen).
+ *
+ * @var array<string, array{rate: string, num: int|null, den: int|null, label: string}>|null $taxes Tax codes valid today (App\Services\LineTax::choices()); empty = not PKP.
  */
-$taxes ??= \App\Services\LineTax::options();
+$taxes ??= \App\Services\LineTax::choices();
 ?>
 <template id="item-row-template">
     <tr data-item-row>
@@ -20,7 +23,10 @@ $taxes ??= \App\Services\LineTax::options();
             <input type="hidden" data-name="unit_code">
             <input type="hidden" data-name="item_type">
             <input type="hidden" data-name="tax_rate">
-            <input type="hidden" data-name="min_price">
+            <input type="hidden" data-name="dpp_num">
+            <input type="hidden" data-name="dpp_den">
+            <input type="hidden" data-name="tax_formula">
+            <input type="hidden" data-name="orig_tax_code">
             <input type="text" class="form-control form-control-sm text-uppercase" data-name="item_title" maxlength="200" required aria-label="<?= esc(lang('App.title'), 'attr') ?>">
             <textarea class="form-control form-control-sm item-description mt-1" data-name="item_description" rows="1" maxlength="2000"
                       placeholder="<?= esc(lang('Js.lineDescription'), 'attr') ?>" aria-label="<?= esc(lang('Js.lineDescription'), 'attr') ?>"></textarea>
@@ -40,9 +46,9 @@ $taxes ??= \App\Services\LineTax::options();
         <td data-label="<?= esc(lang('App.discount'), 'attr') ?>"><input type="number" class="form-control form-control-sm text-end" data-name="discount_amount" min="0" step="any" aria-label="<?= esc(lang('App.discount'), 'attr') ?>"></td>
         <td data-label="<?= esc(lang('App.tax'), 'attr') ?>">
             <select class="form-select form-select-sm line-tax" data-name="tax_code" aria-label="<?= esc(lang('App.tax'), 'attr') ?>"<?= $taxes === [] ? ' disabled' : '' ?>>
-                <option value="" data-rate="0"><?= esc(lang('Js.noTaxShort')) ?></option>
-                <?php foreach ($taxes as $code => $rate) : ?>
-                    <option value="<?= esc($code, 'attr') ?>" data-rate="<?= esc($rate, 'attr') ?>"><?= esc($code . ' ' . rtrim(rtrim($rate, '0'), '.') . '%') ?></option>
+                <option value=""><?= esc(lang('Js.noTaxShort')) ?></option>
+                <?php foreach ($taxes as $code => $tax) : ?>
+                    <option value="<?= esc($code, 'attr') ?>"><?= esc($tax['label']) ?></option>
                 <?php endforeach ?>
             </select>
         </td>

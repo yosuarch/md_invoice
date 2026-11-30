@@ -61,6 +61,16 @@ class Dashboard extends BaseController
             $cards[] = ['label' => lang('Proposals.dashPriceApprovals'), 'value' => $this->scope()->proposals((new ProposalModel())->search(['status' => 'price_pending']))->countAllResults(), 'icon' => 'shield-exclamation', 'color' => 'danger', 'note' => lang('Proposals.dashPriceApprovalsNote'), 'url' => site_url('proposals?status=price_pending')];
         }
 
+        // Sent proposals waiting for management's approval.
+        if (user_can('proposals.approve')) {
+            $cards[] = ['label' => lang('Proposals.dashToApprove'), 'value' => $this->scope()->proposals((new ProposalModel())->search(['status' => 'to_approve']))->countAllResults(), 'icon' => 'check2-square', 'color' => 'success', 'note' => lang('Proposals.dashToApproveNote'), 'url' => site_url('proposals?status=to_approve')];
+        }
+
+        // Sent proposals about to expire (the owner also gets a reminder task from proposals:check).
+        if (user_can('proposals.manage')) {
+            $cards[] = ['label' => lang('Proposals.dashExpiring'), 'value' => $this->scope()->proposals((new ProposalModel())->search(['status' => 'expiring']))->countAllResults(), 'icon' => 'hourglass-split', 'color' => 'warning', 'note' => lang('Proposals.dashExpiringNote', [config(\Config\Documents::class)->proposalExpiryNoticeDays]), 'url' => site_url('proposals?status=expiring')];
+        }
+
         if (user_can('contracts.manage') || user_can('contracts.approve')) {
             $config  = config('Contracts');
             $service = new \App\Services\ContractService();

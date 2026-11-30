@@ -24,4 +24,6 @@ return [
     'contractWarn' => 'Kontrak {0} ({1}) hampir mencapai nilai kontrak.',
     'contractFull' => 'Kontrak {0} ({1}) sudah mencapai nilai kontrak.',
     'contractExpired' => 'Kontrak {0} ({1}) sudah berakhir.',
+    'proposalToApprove' => '{0} ({1}) untuk {2} telah dikirim: {3}, menunggu persetujuan Anda.',
+    'proposalExpiring' => 'Penawaran {0} ({1}) berakhir pada {2}.',
 ];

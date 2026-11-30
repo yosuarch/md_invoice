@@ -13,12 +13,12 @@ class PurchaseOrderItemModel extends BaseModel
     protected array $lowercase = ['item_title'];
     protected $allowedFields   = [
         'purchase_order_id', 'product_id', 'variant_id', 'proposal_item_id', 'delivery_note_item_id', 'item_title', 'item_description', 'unit_code', 'item_type',
-        'quantity', 'unit_price', 'discount_amount', 'tax_rate', 'tax_code', 'price_base', 'tax_amount', 'line_total',
+        'quantity', 'unit_price', 'discount_amount', 'tax_rate', 'tax_code', 'dpp_num', 'dpp_den', 'tax_formula', 'dpp_amount', 'price_base', 'tax_amount', 'line_total',
     ];
     protected array $nullable = ['variant_id', 'proposal_item_id', 'delivery_note_item_id', 'item_description', 'tax_code'];
 
     /**
-     * Lines of a PO with the SKU and the quantity received so far.
+     * Lines of a PO with the SKU, the quantity received so far (received_qty) and still open (open_qty, at least 0).
      *
      * @param int $poId PO id.
      *
@@ -26,7 +26,7 @@ class PurchaseOrderItemModel extends BaseModel
      */
     public function forOrder(int $poId): array
     {
-        return $this->select('purchase_order_item.*, COALESCE(product_variant.pv_sku, product_list.pl_sku) AS pl_sku,'
+        $rows = $this->select('purchase_order_item.*, COALESCE(product_variant.pv_sku, product_list.pl_sku) AS pl_sku,'
             . ' (SELECT COALESCE(SUM(gi.quantity), 0) FROM goods_receipt_item gi JOIN goods_receipt g ON g.id = gi.goods_receipt_id'
             . '  WHERE gi.purchase_order_item_id = purchase_order_item.id AND g.deleted_at IS NULL AND gi.deleted_at IS NULL) AS received_qty')
             ->join('product_list', 'product_list.id = purchase_order_item.product_id', 'left')
@@ -34,6 +34,8 @@ class PurchaseOrderItemModel extends BaseModel
             ->where('purchase_order_id', $poId)
             ->orderBy('purchase_order_item.id')
             ->findAll();
+
+        return array_map(static fn (array $r): array => $r + ['open_qty' => \App\Services\CreditNoteService::positive(bcsub((string) $r['quantity'], (string) $r['received_qty'], 3), 3)], $rows);
     }
 
     /**

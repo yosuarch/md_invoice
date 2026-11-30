@@ -131,7 +131,7 @@ $eventIcons = [
                                 <td class="ps-3 small text-body-secondary line-no"><?= $i + 1 ?></td>
                                 <td class="line-title"><?= esc(up($item['item_title'])) ?><div class="small text-body-secondary"><?= esc($item['pl_sku'] ?? '') ?></div>
                                     <?php if ($orders !== [] && isset($vendorQty[(int) $item['id']])) : ?>
-                                        <?php $own = bcsub((string) $item['quantity'], $vendorQty[(int) $item['id']], 3) ?>
+                                        <?php $own = (string) $item['own_qty'] ?>
                                         <div class="small fw-normal"><span class="text-body-secondary"><?= lang('Deliveries.fromVendors') ?>:</span> <?= esc(format_qty($vendorQty[(int) $item['id']])) ?><?php if (bccomp($own, '0', 3) > 0) : ?> · <span class="text-body-secondary"><?= lang('Deliveries.ownStock') ?>:</span> <?= esc(format_qty($own)) ?><?php endif ?></div>
                                     <?php endif ?>
                                 </td>

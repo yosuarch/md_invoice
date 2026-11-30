@@ -64,7 +64,76 @@
         return args.reduce((result, value, i) => result.replaceAll(`{${i}}`, String(value)), text);
     }
 
-    window.App = Object.assign(window.App ?? {}, { getCsrf, refreshCsrf, t });
+    /**
+     * POST form data to a read-only calculation endpoint (api/calc/*) and return its JSON. The browser never
+     * calculates amounts itself: the server (App\Services\CalcPreview, DocumentTotals) does, and saving
+     * recalculates everything anyway.
+     *
+     * @param {string} url
+     * @param {FormData} body
+     * @param {AbortSignal} [signal]
+     * @returns {Promise<Object>}
+     */
+    async function postCalc(url, body, signal) {
+        const response = await fetch(url, {
+            method: 'POST', body, signal, credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        return response.json();
+    }
+
+    /**
+     * Live server calculation for a form: schedule() collects the data (debounced), only the newest answer is
+     * shown, the area gets .calc-busy while waiting and fail() runs when the server cannot answer.
+     *
+     * @param {string} url Endpoint.
+     * @param {{collect: function(): FormData, render: function(Object): void, fail?: function(): void, area?: Element|null, delay?: number}} options
+     * @returns {{schedule: function(): void, now: function(): Promise<void>}}
+     */
+    function serverCalc(url, options) {
+        let timer = null;
+        let controller = null;
+        let sequence = 0;
+
+        async function now() {
+            clearTimeout(timer);
+            controller?.abort();
+            controller = new AbortController();
+            const mine = ++sequence;
+            options.area?.classList.add('calc-busy');
+
+            try {
+                const json = await postCalc(url, options.collect(), controller.signal);
+
+                if (mine === sequence) {
+                    options.render(json);
+                }
+            } catch (error) {
+                if (error.name !== 'AbortError' && mine === sequence) {
+                    options.fail?.();
+                }
+            } finally {
+                if (mine === sequence) {
+                    options.area?.classList.remove('calc-busy');
+                }
+            }
+        }
+
+        return {
+            schedule() {
+                clearTimeout(timer);
+                timer = setTimeout(now, options.delay ?? 250);
+            },
+            now,
+        };
+    }
+
+    window.App = Object.assign(window.App ?? {}, { getCsrf, refreshCsrf, t, postCalc, serverCalc });
 
     // ---------------------------------------------------------------------------------------------------------
     // Per-content setup (initial load and every htmx swap)

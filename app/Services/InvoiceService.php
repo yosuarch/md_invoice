@@ -8,7 +8,6 @@ use App\Models\ClientProposalStatusModel;
 use App\Models\CompanyProfileModel;
 use App\Models\CustomerAddressModel;
 use App\Models\CustomerModel;
-use App\Models\FundingSourceModel;
 use App\Models\InvoiceItemModel;
 use App\Models\InvoiceModel;
 use App\Models\InvoiceStatusModel;
@@ -17,7 +16,6 @@ use App\Models\PaymentMethodModel;
 use App\Models\PaymentTermModel;
 use App\Models\ProposalItemModel;
 use App\Models\ProposalModel;
-use App\Models\TaxWithholdingRuleModel;
 use CodeIgniter\Database\BaseConnection;
 use RuntimeException;
 use Throwable;
@@ -102,6 +100,9 @@ final class InvoiceService
                 'discount_amount' => $item['discount_amount'],
                 'tax_rate'        => $item['tax_rate'],
                 'tax_code'        => $item['tax_code'],
+                'dpp_num'         => $item['dpp_num'] ?? null,
+                'dpp_den'         => $item['dpp_den'] ?? null,
+                'tax_formula'     => $item['tax_formula'] ?? null,
                 'price_base'      => $item['price_base'],
                 'unit_price_incl' => $item['unit_price_incl'],
                 'discount_incl'   => $item['discount_incl'],
@@ -393,24 +394,7 @@ final class InvoiceService
      */
     public function calculateWithholding(array $invoice, array $items, string $date): array
     {
-        $customer = (new CustomerModel())->withDeleted()->find((int) $invoice['customer_id']);
-        $funding  = $invoice['funding_source_id'] ? (new FundingSourceModel())->find((int) $invoice['funding_source_id']) : null;
-        $profile  = (new CompanyProfileModel())->getProfile();
-
-        return (new WithholdingCalculator())->calculate(
-            (new TaxWithholdingRuleModel())->validOn($date),
-            array_map(static fn (array $i): array => [
-                'item_type'  => $i['item_type'],
-                'line_total' => $i['line_total'],
-                'tax_amount' => $i['tax_amount'],
-            ], $items),
-            ['school_status' => $customer['school_status'] ?? null],
-            ['is_bos' => (bool) ($funding['is_bos'] ?? false)],
-            [
-                'is_pkp'               => $profile === null || (int) $profile['is_pkp'] === 1,
-                'has_umkm_certificate' => CompanyProfileModel::hasValidUmkmCertificate($profile, $date),
-            ],
-        );
+        return (new WithholdingEstimate())->forLines((int) $invoice['customer_id'], $invoice['funding_source_id'] ? (int) $invoice['funding_source_id'] : null, $items, $date);
     }
 
     /**
@@ -549,6 +533,7 @@ final class InvoiceService
     {
         return [
             'subtotal'       => $totals['subtotal'],
+            'dpp_total'      => $totals['dpp_total'],
             'discount_total' => $totals['discount_total'],
             'tax_total'      => $totals['tax_total'],
             'shipping_cost'  => CalcSettings::current()->round(DocumentTotals::num($shipping)),

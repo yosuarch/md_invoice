@@ -43,5 +43,11 @@ return [
     'blockProposalSent' => 'Only a draft proposal that was never sent can be deleted; cancel it instead.',
     'blockProposalLinked' => 'The proposal has an invoice, SPK or purchase order.',
     'blockNotDraft' => 'Only a draft can be deleted; void or cancel it instead.',
-    'blockContractLinked' => 'The contract already has call-off orders.',
+    'blockContractLinked' => 'The contract already has orders (proposals or purchase orders) or invoiced stages.',
+    'discard' => 'Discard draft',
+    'discardConfirm' => 'Discard this draft? It was never sent and has no number yet; an app administrator can restore it from the trash.',
+    'discarded' => 'Draft discarded.',
+    'discardReason' => 'Draft discarded (never sent).',
+    'discardNumbered' => 'This draft already has a proposal number; ask for a deletion or cancel it instead.',
+    'discardNotOwn' => 'Only the creator of the draft can discard it.',
 ];

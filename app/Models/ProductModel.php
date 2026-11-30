@@ -136,12 +136,16 @@ class ProductModel extends BaseModel
         $result   = [];
 
         foreach ($rows as $row) {
-            $rate = '0.00';
-            $code = $row['tax_code'];
+            $rate   = '0.00';
+            $code   = $row['tax_code'];
+            $factor = [null, null];
+            $formula = null;
 
             if ($isPkp && $code !== null) {
-                $rates[$code] ??= $taxes->currentFor($code, $date)['rate'] ?? $row['tax_row_rate'];
-                $rate = (string) $rates[$code];
+                $rates[$code] ??= $taxes->currentFor($code, $date) ?? ['rate' => $row['tax_row_rate']];
+                $rate   = (string) $rates[$code]['rate'];
+                $factor = \App\Services\DocumentTotals::factor(['dpp_num' => $rates[$code]['dpp_numerator'] ?? null, 'dpp_den' => $rates[$code]['dpp_denominator'] ?? null]);
+                $formula = \App\Services\DocumentTotals::formula(['tax_formula' => $rates[$code]['formula'] ?? null, 'tax_rate' => $rate]);
             }
 
             $base = [
@@ -155,6 +159,9 @@ class ProductModel extends BaseModel
                 'unit_price'  => $row['pl_price'],
                 'tax_code'    => $isPkp ? $code : null,
                 'tax_rate'    => $rate,
+                'dpp_num'     => $factor[0],
+                'dpp_den'     => $factor[1],
+                'tax_formula' => $formula,
                 'price_incl_tax' => (bool) ($row['pl_price_incl_tax'] ?? false),
                 'min_price'   => $row['pl_min_price'] ?? null,
                 'is_active'   => (bool) $row['is_active'],

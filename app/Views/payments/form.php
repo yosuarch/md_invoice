@@ -37,7 +37,7 @@ $whErrors = array_filter($errors, static fn ($k) => str_starts_with((string) $k,
     'breadcrumb' => [[lang('Invoices.invoices'), site_url('invoices')], [$number, site_url("invoices/{$iid}")], [lang('Payments.recordPayment'), '']],
 ]) ?>
 
-<form action="<?= site_url("invoices/{$iid}/payments") ?>" method="post" novalidate id="payment-form" data-balance="<?= esc($balance, 'attr') ?>">
+<form action="<?= site_url("invoices/{$iid}/payments") ?>" method="post" novalidate id="payment-form" data-calc-url="<?= site_url("api/calc/payment/{$iid}") ?>">
     <?= csrf_field() ?>
 
     <div class="row g-3">

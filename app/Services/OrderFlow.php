@@ -126,7 +126,7 @@ final class OrderFlow
 
         return $step + [
             'state'  => $state,
-            'detail' => $proposal['cpl_id'] . ' · ' . ProposalWorkflow::label($code),
+            'detail' => ProposalModel::displayNumber($proposal) . ' · ' . ProposalWorkflow::label($code),
             'url'    => site_url('proposals/' . $proposal['id']),
         ];
     }
@@ -244,7 +244,7 @@ final class OrderFlow
         $docs = [];
 
         if ($proposal !== null) {
-            $docs[] = ['type' => lang('Orders.stepProposal'), 'number' => $proposal['cpl_id'], 'date' => $proposal['created_at'], 'status' => proposal_status_badge($proposal['status_code']), 'url' => site_url('proposals/' . $proposal['id']), 'amount' => $proposal['grand_total']];
+            $docs[] = ['type' => lang('Orders.stepProposal'), 'number' => ProposalModel::displayNumber($proposal), 'date' => $proposal['created_at'], 'status' => proposal_status_badge($proposal['status_code']), 'url' => site_url('proposals/' . $proposal['id']), 'amount' => $proposal['grand_total']];
         }
 
         foreach ($invoices as $inv) {

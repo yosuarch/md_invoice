@@ -15,7 +15,7 @@ use Throwable;
  * - rounding: HALF_UP (half away from zero) or DOWN (truncate)
  * - amountDecimals: 2, or 0 for whole rupiah (line totals, tax, discounts, shipping, totals)
  * - unitDecimals: 2–6, decimals of the stored unit price excl. tax
- * The same rules are mirrored in document-items.js (toJs()).
+ * Only used on the server: the browser shows previews from api/calc/* (CalcPreview).
  */
 final class CalcSettings
 {
@@ -133,16 +133,6 @@ final class CalcSettings
     public function step(): string
     {
         return $this->amountDecimals === 0 ? '1' : '0.01';
-    }
-
-    /**
-     * Settings for document-items.js.
-     *
-     * @return array{taxMode: string, rounding: string, amountDecimals: int, unitDecimals: int}
-     */
-    public function toJs(): array
-    {
-        return ['taxMode' => $this->taxMode, 'rounding' => $this->rounding, 'amountDecimals' => $this->amountDecimals, 'unitDecimals' => $this->unitDecimals];
     }
 
     /**

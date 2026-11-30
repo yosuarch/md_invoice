@@ -78,12 +78,20 @@ class Proposals extends BaseController
         $user     = auth()->user();
 
         $contract = ! empty($proposal['contract_id']) ? (new \App\Models\ContractModel())->find((int) $proposal['contract_id']) : null;
+        $deletion = new \App\Services\DeletionService();
+        $canDiscard = $user->can('proposals.manage') && $proposal['status_code'] === ProposalWorkflow::DRAFT
+            && \App\Services\DeletionService::discardBlock($proposal, $deletion->facts('proposal', $proposal), $this->userId(), $this->scope()->seesAll()) === null;
+
+        // Net unit price (after the line discount) for the below-minimum card; computed here, not in the view.
+        $items = array_map(static fn (array $i): array => $i + ['net_unit_price' => \App\Services\ContractService::netUnitPrice($i, 'cpi_quantity')], (new ProposalItemModel())->forProposal($id));
 
         return view('proposals/show', [
+            'canDiscard' => $canDiscard,
             'proposal' => $proposal,
             'contract' => $contract,
             'contractUsage' => $contract !== null ? (new \App\Services\ContractService())->usage((int) $contract['id']) : null,
-            'items'    => (new ProposalItemModel())->forProposal($id),
+            'items'    => $items,
+            'wh'       => (new \App\Services\WithholdingEstimate())->forProposal($proposal, $items),
             'history'  => (new ProposalStatusHistoryModel())->forProposal($id),
             'contact'  => $proposal['contact_person_id'] ? (new CustomerContactModel())->findWithPerson((int) $proposal['contact_person_id']) : null,
             'creator'  => $proposal['created_by'] ? (new UserModel())->find($proposal['created_by']) : null,
@@ -104,9 +112,11 @@ class Proposals extends BaseController
     }
 
     /**
-     * Create form; ?customer=ID preselects a customer.
+     * Create form; ?customer=ID preselects a customer, ?contract=ID starts a call-off order of a contract (with its
+     * agreed-price lines), ?copy=ID duplicates a proposal (header and lines at today's prices; nothing is saved
+     * until the user saves the form).
      *
-     * @return string
+     * @return RedirectResponse|string
      */
     public function new(): RedirectResponse|string
     {
@@ -115,10 +125,33 @@ class Proposals extends BaseController
             'customer_id' => (int) $this->request->getGet('customer') ?: null,
             'valid_until' => date('Y-m-d', strtotime("+{$days} days")),
         ];
-
-        // New call-off order of a contract: customer, funding and budget reference come from the contract.
+        $sources    = [];
         $contractId = (int) $this->request->getGet('contract');
+        $copyId     = (int) $this->request->getGet('copy');
+        $contracts  = new \App\Services\ContractService();
 
+        if ($copyId > 0) {
+            $this->guardProposal($copyId);
+            $copy = $this->findOr404($this->model, $copyId);
+
+            $proposal = array_intersect_key($copy, array_flip([
+                'customer_id', 'contact_person_id', 'cpl_proposal_title', 'funding_source_id', 'sales_rep_id',
+                'payment_term_id', 'shipment_id', 'budget_reference', 'cpl_note',
+            ])) + $proposal;
+
+            // Keep the contract only while it still takes orders.
+            if (! empty($copy['contract_id']) && $contracts->callOffError((int) $copy['contract_id'], (int) $copy['customer_id']) === null) {
+                $contractId = (int) $copy['contract_id'];
+            }
+
+            $sources = array_map(static fn (array $i): array => [
+                'product_id' => $i['product_id'], 'variant_id' => $i['variant_id'], 'quantity' => $i['cpi_quantity'],
+                'item_title' => $i['item_title'], 'item_description' => $i['item_description'],
+            ], (new ProposalItemModel())->forProposal($copyId));
+        }
+
+        // Call-off order of a contract: customer, funding and budget reference come from the contract; it may not
+        // be valid after the contract ends.
         if ($contractId > 0) {
             $contract = (new \App\Models\ContractModel())->find($contractId);
 
@@ -126,7 +159,7 @@ class Proposals extends BaseController
                 throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
             }
 
-            if (($error = (new \App\Services\ContractService())->callOffError($contractId, (int) $contract['customer_id'])) !== null) {
+            if (($error = $contracts->callOffError($contractId, (int) $contract['customer_id'])) !== null) {
                 return redirect()->to('contracts/' . $contractId)->with('error', $error);
             }
 
@@ -135,11 +168,22 @@ class Proposals extends BaseController
                 'contract_id'       => $contractId,
                 'funding_source_id' => $contract['funding_source_id'],
                 'budget_reference'  => $contract['budget_reference'],
-                'cpl_proposal_title' => $contract['title'],
-            ] + $proposal;
+            ] + $proposal + ['cpl_proposal_title' => $contract['title']];
+
+            if ($proposal['valid_until'] > $contract['end_date']) {
+                $proposal['valid_until'] = $contract['end_date'];
+            }
+
+            // A new order starts with the agreed products (quantity 1, to adjust); a copy keeps its own lines.
+            if ($copyId === 0) {
+                $sources = array_map(static fn (array $p): array => ['product_id' => $p['product_id'], 'variant_id' => $p['variant_id'], 'quantity' => '1'],
+                    (new \App\Models\ContractPriceModel())->where('contract_id', $contractId)->orderBy('id')->findAll());
+            }
         }
 
-        return $this->formView($proposal, []);
+        $prefill = $sources !== [] ? $this->service->copyLines($sources, $contractId ?: null, date('Y-m-d')) : ['lines' => [], 'skipped' => 0];
+
+        return $this->formView($proposal, [], array_map(self::newItem(...), $prefill['lines']), $copyId > 0 ? $copyId : null, $prefill['skipped']);
     }
 
     /**
@@ -157,7 +201,7 @@ class Proposals extends BaseController
             return $this->failed($e, 'Proposal create');
         }
 
-        $number = $this->model->find($id)['cpl_id'];
+        $number = ProposalModel::displayNumber($this->model->find($id));
 
         return redirect()->to("proposals/{$id}")->with('message', lang('Messages.proposalCreated', [$number]));
     }
@@ -223,6 +267,30 @@ class Proposals extends BaseController
         }
 
         return redirect()->to("proposals/{$id}")->with('message', lang('Messages.proposalSaved'));
+    }
+
+    /**
+     * Discard a never-sent draft without a number (creator, or a user who sees every record). It goes to the trash
+     * at once (DeletionService::discard()); numbered drafts need a deletion request instead.
+     *
+     * @param int $id Proposal id.
+     *
+     * @return RedirectResponse
+     */
+    public function discard(int $id): RedirectResponse
+    {
+        $this->guardProposal($id);
+        $this->findOr404($this->model, $id);
+
+        try {
+            (new \App\Services\DeletionService())->discard($id, $this->userId(), $this->scope()->seesAll());
+        } catch (RuntimeException $e) {
+            return redirect()->to("proposals/{$id}")->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            return $this->failed($e, 'Proposal discard');
+        }
+
+        return redirect()->to('proposals')->with('message', lang('Deletions.discarded'));
     }
 
     /**
@@ -322,10 +390,13 @@ class Proposals extends BaseController
      *
      * @param array<string, mixed>       $proposal Stored proposal (or defaults on create).
      * @param list<array<string, mixed>> $items    Stored item lines.
+     * @param list<array<string, mixed>> $prefill  New lines already in the item table shape (copy / contract).
+     * @param int|null                   $copyOf   Proposal this one is a copy of (shown on the form).
+     * @param int                        $skipped  Copied lines left out (inactive products).
      *
      * @return string
      */
-    private function formView(array $proposal, array $items): string
+    private function formView(array $proposal, array $items, array $prefill = [], ?int $copyOf = null, int $skipped = 0): string
     {
         $isEdit     = isset($proposal['id']);
         $customerId = (int) (old('customer_id', null, false) ?? $proposal['customer_id'] ?? 0);
@@ -346,6 +417,8 @@ class Proposals extends BaseController
         if (! $isEdit && $customer !== null) {
             $proposal['contact_person_id'] ??= $contacts[0]['id'] ?? null; // primary first
             $proposal['sales_rep_id'] ??= $this->defaultRepId($repIds);
+            // The school's last proposal (not cancelled) fills what is still empty; then its default payment terms.
+            $proposal += (new ProposalModel())->lastDefaults($customerId);
             $proposal['payment_term_id'] ??= $customer['default_payment_term_id'];
         } elseif (! $isEdit) {
             $proposal['sales_rep_id'] ??= (new SalesRepModel())->forUser($this->userId())['id'] ?? null;
@@ -371,8 +444,10 @@ class Proposals extends BaseController
             'shipments' => (new \App\Models\ShipmentModel())->options('name'),
             'levels'    => array_column((new \App\Models\SchoolLevelModel())->orderBy('sort_order')->findAll(), 'name', 'id'),
             'regions'   => ['provinces' => (new \App\Models\RegionModel())->provinces(), 'cities' => []],
-            'items'     => is_array($oldItems) ? array_values($oldItems) : array_map(self::formItem(...), $items),
-            'taxes'     => \App\Services\LineTax::options(),
+            'items'     => is_array($oldItems) ? array_values($oldItems) : ($prefill !== [] ? $prefill : array_map(self::formItem(...), $items)),
+            'copyOf'    => $copyOf !== null ? $this->model->find($copyOf) : null,
+            'skipped'   => $skipped,
+            'taxes'     => \App\Services\LineTax::choices(),
             'negotiation' => $isEdit ? $this->negotiationContext($proposal) : null,
         ]);
     }
@@ -487,12 +562,47 @@ class Proposals extends BaseController
             'unit_code'       => $item['unit_code'],
             'item_type'       => $item['item_type'],
             'quantity'        => $item['cpi_quantity'],
-            'unit_price'      => decimal_input($incl ? ($item['unit_price_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['unit_price'], $item['tax_rate'])) : $item['unit_price']),
-            'discount_amount' => decimal_input($incl ? ($item['discount_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['discount_amount'], $item['tax_rate'])) : $item['discount_amount']),
+            'unit_price'      => decimal_input($incl ? ($item['unit_price_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['unit_price'], $item['tax_rate'], null, $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null)) : $item['unit_price']),
+            'discount_amount' => decimal_input($incl ? ($item['discount_incl'] ?? \App\Services\DocumentTotals::inclFromExcl($item['discount_amount'], $item['tax_rate'], null, $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null)) : $item['discount_amount']),
             'tax_rate'        => $item['tax_rate'],
             'tax_code'        => $item['tax_code'] ?? '',
+            'tax_label'       => $item['tax_code'] !== null ? \App\Models\TaxRateModel::label((string) $item['tax_code'], (string) $item['tax_rate'], $item['dpp_num'] ?? null, $item['dpp_den'] ?? null, $item['tax_formula'] ?? null) : '',
+            'dpp_num'         => $item['dpp_num'] ?? '',
+            'dpp_den'         => $item['dpp_den'] ?? '',
+            'tax_formula'     => $item['tax_formula'] ?? '',
             'price_base'      => $incl ? 'INCL' : 'EXCL',
-            'min_price'       => $item['min_price_at_entry'] ?? '',
+        ];
+    }
+
+    /**
+     * New line (copy / contract prefill, ProposalService::copyLines()) in the shape the item table script expects,
+     * like a line picked in the product search.
+     *
+     * @param array<string, mixed> $line copyLines() line.
+     *
+     * @return array<string, mixed>
+     */
+    private static function newItem(array $line): array
+    {
+        return [
+            'id'               => '',
+            'product_id'       => $line['id'],
+            'variant_id'       => $line['variant_id'] ?? '',
+            'sku'              => $line['sku'],
+            'item_title'       => up($line['item_title']),
+            'item_description' => $line['item_description'] ?? '',
+            'unit_code'        => $line['unit_code'],
+            'item_type'        => $line['item_type'],
+            'quantity'         => (string) $line['quantity'],
+            'unit_price'       => decimal_input($line['unit_price']),
+            'discount_amount'  => '0',
+            'tax_rate'         => $line['tax_rate'],
+            'tax_code'         => $line['tax_code'] ?? '',
+            'tax_label'        => ! empty($line['tax_code']) ? \App\Models\TaxRateModel::label((string) $line['tax_code'], (string) $line['tax_rate'], $line['dpp_num'] ?? null, $line['dpp_den'] ?? null, $line['tax_formula'] ?? null) : '',
+            'dpp_num'          => $line['dpp_num'] ?? '',
+            'dpp_den'          => $line['dpp_den'] ?? '',
+            'tax_formula'      => $line['tax_formula'] ?? '',
+            'price_base'       => ! empty($line['price_incl_tax']) ? 'INCL' : 'EXCL',
         ];
     }
 

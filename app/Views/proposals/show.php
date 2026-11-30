@@ -2,6 +2,7 @@
 /**
  * @var array<string, mixed>        $proposal  With customer_name, status_code, rep_name, funding_source_name.
  * @var list<array<string, mixed>>  $items
+ * @var array<string, mixed>        $wh        Estimated treasurer withholding (WithholdingEstimate::forProposal()).
  * @var list<array<string, mixed>>  $history
  * @var array<string, mixed>|null   $contact
  * @var \CodeIgniter\Shield\Entities\User|null $creator
@@ -15,7 +16,6 @@
  */
 
 use App\Models\CustomerModel;
-use App\Models\InvoiceModel;
 use App\Services\ProposalWorkflow;
 
 $pid     = (int) $proposal['id'];
@@ -37,9 +37,13 @@ if ($proposal['status_code'] === ProposalWorkflow::STORE_APPROVE && user_can('pr
     $buttons .= '<button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#addendum-modal" ' . tip('spkAddendum') . '><i class="bi bi-file-earmark-diff me-1"></i>' . esc(lang('Proposals.addendumRequest')) . '</button>';
 }
 
-if ($proposal['status_code'] === ProposalWorkflow::STORE_APPROVE && user_can('proposals.manage')) {
-    $buttons .= '<a href="' . site_url("proposals/{$pid}/agreement") . '" class="btn btn-outline-primary"><i class="bi bi-file-earmark-check me-1"></i>'
-        . esc($agreement === null ? lang('Proposals.createSpk') : lang('Proposals.editSpk')) . '</a>';
+// SPK, invoice and contract of an approved proposal: "Next steps" card (proposals/_next_steps).
+if (user_can('proposals.manage')) {
+    $buttons .= '<a href="' . site_url('proposals/new?copy=' . $pid) . '" class="btn btn-outline-secondary" ' . tip('proposalDuplicate') . '><i class="bi bi-copy me-1"></i>' . esc(lang('Proposals.duplicate')) . '</a>';
+}
+
+if ($canDiscard ?? false) {
+    $buttons .= view('components/delete_button', ['action' => site_url("proposals/{$pid}/discard"), 'label' => lang('Deletions.discard'), 'confirm' => lang('Deletions.discardConfirm'), 'class' => 'btn btn-outline-danger', 'icon' => 'trash']);
 }
 
 $printItems = [['label' => 'Surat Penawaran Harga', 'url' => print_url("proposals/{$pid}/pdf")]];
@@ -68,14 +72,14 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
 ?>
 <?= $this->extend('layouts/app_layout') ?>
 
-<?= $this->section('title') ?><?= esc($proposal['cpl_id']) ?><?= $this->endSection() ?>
+<?= $this->section('title') ?><?= esc(\App\Models\ProposalModel::displayNumber($proposal)) ?><?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
 
 <?= view('components/page_header', [
-    'title'      => lang('Proposals.proposalNo', [$proposal['cpl_id']]) . ((int) $proposal['revision_no'] > 1 ? ' · ' . lang('Proposals.revShort', [(int) $proposal['revision_no']]) : ''),
+    'title'      => lang('Proposals.proposalNo', [\App\Models\ProposalModel::displayNumber($proposal)]) . ((int) $proposal['revision_no'] > 1 ? ' · ' . lang('Proposals.revShort', [(int) $proposal['revision_no']]) : ''),
     'subtitle'   => up($proposal['cpl_proposal_title']),
-    'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [$proposal['cpl_id'], '']],
+    'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [\App\Models\ProposalModel::displayNumber($proposal), '']],
     'actions'    => $buttons . ' ' . view('components/deletion_request', ['type' => 'proposal', 'record' => $proposal]),
 ]) ?>
 
@@ -86,24 +90,10 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
     <div class="alert alert-info small"><i class="bi bi-info-circle me-1"></i><?= lang('Proposals.sentLocked', [esc(code_label('proposalAction', 'PROPOSE_UNDER_REVIEW'))]) ?></div>
 <?php endif ?>
 <?php if ($proposal['status_code'] === ProposalWorkflow::STORE_APPROVE) : ?>
-    <?php if ($invoices !== []) : ?>
-        <div class="alert alert-success small d-flex flex-wrap align-items-center gap-2">
-            <span><i class="bi bi-check2-circle me-1"></i><?= lang('Proposals.approvedInvoiced') ?></span>
-            <?php foreach ($invoices as $inv) : ?>
-                <a href="<?= site_url('invoices/' . $inv['id']) ?>" class="font-monospace fw-semibold"><?= esc(InvoiceModel::displayNumber($inv)) ?></a><?= invoice_status_badge($inv['status_code']) ?>
-            <?php endforeach ?>
-        </div>
-    <?php else : ?>
-        <div class="alert alert-success small d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span><i class="bi bi-check2-circle me-1"></i><?= lang('Proposals.approvedCreateInvoice') ?></span>
-            <?php if ($canInvoice) : ?>
-                <form action="<?= site_url("proposals/{$pid}/invoice") ?>" method="post" class="m-0">
-                    <?= csrf_field() ?>
-                    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-receipt me-1"></i><?= lang('Proposals.createInvoice') ?></button>
-                </form>
-            <?php endif ?>
-        </div>
-    <?php endif ?>
+    <?= view('proposals/_next_steps', [
+        'proposal' => $proposal, 'agreement' => $agreement, 'invoices' => $invoices, 'contract' => $contract ?? null,
+        'canInvoice' => $canInvoice, 'scheduled' => ($contract ?? null) !== null && \App\Services\ContractService::hasSchedule((int) $contract['id']),
+    ]) ?>
 <?php endif ?>
 
 <?= view('components/order_flow', ['flow' => $flow, 'current' => site_url("proposals/{$pid}")]) ?>
@@ -138,11 +128,6 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
                         <dd class="col-7"><a href="<?= site_url('contracts/' . $contract['id']) ?>" class="font-monospace"><?= esc(\App\Models\ContractModel::displayNumber($contract)) ?></a>
                             <?= contract_status_badge(\App\Models\ContractModel::displayStatus($contract)) ?>
                             <?php if ($contractUsage['ceiling'] !== null) : ?><div class="text-body-secondary"><?= esc(lang('Contracts.remainingShort', [format_idr($contractUsage['remaining'], 0), format_idr($contractUsage['ceiling'], 0)])) ?></div><?php endif ?></dd>
-                    <?php elseif ($proposal['status_code'] === 'STORE_APPROVE' && user_can('contracts.manage')) : ?>
-                        <dt class="col-5 text-body-secondary fw-normal"><?= lang('Contracts.contract') ?></dt>
-                        <dd class="col-7"><form method="post" action="<?= site_url('contracts/from-proposal/' . $proposal['id']) ?>" data-confirm="<?= esc(lang('Contracts.fromProposalConfirm'), 'attr') ?>">
-                            <?= csrf_field() ?><input type="hidden" name="with_prices" value="1">
-                            <button type="submit" class="btn btn-sm btn-outline-primary" <?= tip('contractFromOrder') ?>><i class="bi bi-file-earmark-ruled me-1"></i><?= lang('Contracts.createFromProposal') ?></button></form></dd>
                     <?php endif ?>
                     <?php if (! empty($proposal['budget_reference'])) : ?>
                         <dt class="col-5 text-body-secondary fw-normal"><?= lang('Proposals.budgetReference') ?></dt>
@@ -224,11 +209,16 @@ $userName = static fn (array $row): string => (string) ($row['full_name'] ? up($
                         <?php endif ?>
                         <tr><td colspan="6" class="text-end text-body-secondary small border-0 pt-0"><?= lang('Proposals.taxPpn') ?></td><td class="text-end text-nowrap pe-3 border-0 pt-0"><?= esc(format_idr($proposal['tax_total'])) ?></td></tr>
                         <tr class="table-light"><td colspan="6" class="text-end fw-semibold"><?= lang('App.grandTotal') ?></td><td class="text-end text-nowrap fw-bold pe-3"><?= esc(format_idr($proposal['grand_total'])) ?></td></tr>
+                        <?php if ($wh['rows'] !== []) : ?>
+                            <tr><td colspan="6" class="text-end text-body-secondary small border-0 pb-0"><?= lang('Invoices.expectedWithholding') ?> <span class="badge bg-secondary-subtle text-secondary-emphasis border"><?= lang('App.whEstimate') ?></span></td><td class="text-end text-nowrap pe-3 border-0 pb-0">−<?= esc(format_idr($wh['total'])) ?></td></tr>
+                            <tr><td colspan="6" class="text-end fw-semibold border-0"><?= lang('Invoices.expectedNet') ?></td><td class="text-end text-nowrap fw-semibold pe-3 border-0"><?= esc(format_idr($wh['net'])) ?></td></tr>
+                        <?php endif ?>
                     </tfoot>
                 </table>
             </div>
         </div>
 
+        <?= view('components/withholding_summary', ['wh' => $wh, 'note' => null], ['saveData' => false]) ?>
         <?= view('proposals/_negotiation', ['negotiation' => $negotiation, 'pid' => $pid]) ?>
         <?= view('proposals/_purchasing', ['proposal' => $proposal, 'orders' => $purchaseOrders, 'margin' => $margin]) ?>
 

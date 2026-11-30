@@ -84,6 +84,7 @@ final class DocumentLines
         $isPkp         = $profile === null || (int) $profile['is_pkp'] === 1;
         $taxes         = new TaxRateModel();
         $validTaxes    = $taxes->validOn($date);
+        $factors       = $taxes->factorsOn($date);
         $minPrices     = self::minPrices(array_values(array_filter($existing, static fn ($e): bool => is_array($e))));
         $allowBelowMin = $allowBelowMin ?? (auth()->user()?->can('prices.override') === true);
         $calc          = CalcSettings::current();
@@ -104,6 +105,9 @@ final class DocumentLines
                     'item_type'  => $base['item_type'],
                     'tax_rate'   => $base['tax_rate'],
                     'tax_code'   => $base['tax_code'] ?? null,
+                    'dpp_num'    => isset($base['dpp_num']) ? (int) $base['dpp_num'] : null,
+                    'dpp_den'    => isset($base['dpp_den']) ? (int) $base['dpp_den'] : null,
+                    'tax_formula' => $base['tax_formula'] ?? null,
                     'price_base' => $base['price_base'] ?? 'EXCL',
                     'title'      => $base['item_title'],
                     'min_price'  => $minPrices[(int) $base['product_id'] . ':' . (int) ($base['variant_id'] ?? 0)] ?? null,
@@ -133,6 +137,9 @@ final class DocumentLines
                     'item_type'  => $product['item_type'],
                     'tax_rate'   => $product['tax_rate'],
                     'tax_code'   => $product['tax_code'],
+                    'dpp_num'    => $product['dpp_num'] ?? null,
+                    'dpp_den'    => $product['dpp_den'] ?? null,
+                    'tax_formula' => $product['tax_formula'] ?? null,
                     'price_base' => $product['price_incl_tax'] ? 'INCL' : 'EXCL',
                     'title'      => $product['title'],
                     'min_price'  => $product['min_price'],
@@ -143,15 +150,20 @@ final class DocumentLines
             if (! $isPkp) {
                 $line['tax_code'] = null;
                 $line['tax_rate'] = '0.00';
+                $line['dpp_num']  = $line['dpp_den'] = $line['tax_formula'] = null;
             } elseif (array_key_exists('tax_code', $row) && (string) $row['tax_code'] !== (string) ($line['tax_code'] ?? '')) {
                 $code = (string) $row['tax_code'];
 
                 if ($code === '') {
                     $line['tax_code'] = null;
                     $line['tax_rate'] = '0.00';
+                    $line['dpp_num']  = $line['dpp_den'] = $line['tax_formula'] = null;
                 } elseif (isset($validTaxes[$code])) {
                     $line['tax_code'] = $code;
                     $line['tax_rate'] = $validTaxes[$code];
+                    $line['dpp_num']  = $factors[$code]['num'] ?? null;
+                    $line['dpp_den']  = $factors[$code]['den'] ?? null;
+                    $line['tax_formula'] = $factors[$code]['formula'] ?? null;
                 } else {
                     $errors["items.{$n}"] = lang('Messages.line', [$n, lang('Messages.lineTaxInvalid')]);
 
@@ -197,8 +209,8 @@ final class DocumentLines
             if ($line['price_base'] === 'INCL') {
                 $priceIncl    = DocumentTotals::round2($price);
                 $discountIncl = DocumentTotals::round2($discount);
-                $price        = DocumentTotals::exclFromIncl($price, $line['tax_rate'], $calc);
-                $discount     = DocumentTotals::excl($discount, $line['tax_rate'], $calc);
+                $price        = DocumentTotals::exclFromIncl($price, $line['tax_rate'], $calc, $line['dpp_num'], $line['dpp_den'], $line['tax_formula']);
+                $discount     = DocumentTotals::excl($discount, $line['tax_rate'], $calc, $line['dpp_num'], $line['dpp_den'], $line['tax_formula']);
             }
 
             // Minimum price (excl. tax, per unit after discount): only users with prices.override may go below,
@@ -276,6 +288,10 @@ final class DocumentLines
                 'discount_incl'   => $line['discount_incl'] ?? null,
                 'tax_rate'        => $line['tax_rate'],
                 'tax_code'        => $line['tax_code'] ?? null,
+                'dpp_num'         => $line['dpp_num'] ?? null,
+                'dpp_den'         => $line['dpp_den'] ?? null,
+                'tax_formula'     => $line['tax_formula'] ?? null,
+                'dpp_amount'      => $totals['lines'][$i]['dpp_amount'] ?? null,
                 'price_base'      => $line['price_base'] ?? 'EXCL',
                 'unit_price_incl' => $line['unit_price_incl'] ?? null,
                 'tax_amount'      => $totals['lines'][$i]['tax_amount'],

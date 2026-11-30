@@ -9,6 +9,7 @@ use App\Models\AttachmentModel;
 use App\Models\DeliveryNoteModel;
 use App\Models\InvoiceModel;
 use App\Models\PaymentModel;
+use App\Models\ProposalModel;
 
 /**
  * Every file of one order in one place, for everyone related to the proposal: the printable PDFs of all its documents
@@ -36,16 +37,16 @@ final class OrderFiles
         if ($proposal !== null) {
             $pid = (int) $proposal['id'];
             $entities['proposal'][] = $pid;
-            $labels['proposal'][$pid] = lang('Orders.proposalNo', [$proposal['cpl_id']]);
-            $prints[] = $this->print(lang('Orders.proposalNo', [$proposal['cpl_id']]), 'Surat Penawaran Harga', "proposals/{$pid}/pdf", 'file-earmark-text', false, 'proposal', $pid);
+            $labels['proposal'][$pid] = lang('Orders.proposalNo', [ProposalModel::displayNumber($proposal)]);
+            $prints[] = $this->print(lang('Orders.proposalNo', [ProposalModel::displayNumber($proposal)]), 'Surat Penawaran Harga', "proposals/{$pid}/pdf", 'file-earmark-text', false, 'proposal', $pid);
 
             $agreement = (new AgreementModel())->forProposal($pid);
 
             if ($agreement !== null) {
-                $prints[] = $this->print(lang('Orders.proposalNo', [$proposal['cpl_id']]), 'Surat Perintah Kerja ' . $agreement['agreement_number'], "proposals/{$pid}/agreement/pdf", 'file-earmark-check', false, 'agreement', $pid);
+                $prints[] = $this->print(lang('Orders.proposalNo', [ProposalModel::displayNumber($proposal)]), 'Surat Perintah Kerja ' . $agreement['agreement_number'], "proposals/{$pid}/agreement/pdf", 'file-earmark-check', false, 'agreement', $pid);
 
                 foreach ((new \App\Models\AgreementAddendumModel())->forAgreement((int) $agreement['id']) as $addendum) {
-                    $prints[] = $this->print(lang('Orders.proposalNo', [$proposal['cpl_id']]), 'Adendum SPK ' . $addendum['addendum_number'], "proposals/{$pid}/addendum/{$addendum['addendum_no']}/pdf", 'file-earmark-diff', false, 'addendum', (int) $addendum['id']);
+                    $prints[] = $this->print(lang('Orders.proposalNo', [ProposalModel::displayNumber($proposal)]), 'Adendum SPK ' . $addendum['addendum_number'], "proposals/{$pid}/addendum/{$addendum['addendum_no']}/pdf", 'file-earmark-diff', false, 'addendum', (int) $addendum['id']);
                 }
             }
         }

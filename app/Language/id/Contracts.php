@@ -213,4 +213,8 @@ Pembayaran setiap pesanan sesuai ketentuan pada invoice.',
     'remind_full' => 'Kontrak {0} ({1}) sudah mencapai nilai kontrak.',
     'remind_expired' => 'Kontrak {0} ({1}) sudah berakhir: perpanjang dengan adendum atau selesaikan.',
     'changePrices' => 'Ubah harga (adendum)',
+    'signTask' => 'Kontrak {0} ({1}): minta tanda tangan dan unggah pindaian yang ditandatangani (mengaktifkan kontrak)',
+    'signTaskDone' => 'Pindaian bertanda tangan diunggah, kontrak aktif.',
+    'signTaskDoneNoScan' => 'Kontrak diaktifkan tanpa pindaian.',
+    'whEstimateNote' => 'Dihitung atas nilai pagu; perkiraan pasti ada pada setiap pesanan.',
 ];

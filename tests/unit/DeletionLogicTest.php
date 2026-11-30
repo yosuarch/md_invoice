@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Models\ActivityModel;
+use App\Models\AttachmentModel;
+use App\Models\ProposalModel;
 use App\Services\DeletionService;
 use App\Services\NotificationService;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -76,6 +79,38 @@ final class DeletionLogicTest extends CIUnitTestCase
         foreach (['settings.manage', 'settings.system', 'users.manage', 'backups.manage', 'audit.view'] as $perm) {
             $this->assertFalse(NotificationService::grants($granted, $perm), $perm);
         }
+    }
+
+    public function testContractOnlyAnUnlinkedDraft(): void
+    {
+        $this->assertNull(DeletionService::blockReason('contract', ['status' => 'DRAFT', 'linked' => false]));
+        $this->assertSame('Deletions.blockContractLinked', DeletionService::blockReason('contract', ['status' => 'DRAFT', 'linked' => true]));
+        $this->assertSame('Deletions.blockNotDraft', DeletionService::blockReason('contract', ['status' => 'APPROVED', 'linked' => false]));
+    }
+
+    public function testDiscardOnlyUnnumberedDraftsOfTheCreator(): void
+    {
+        $facts    = ['status' => 'DRAFT', 'revision_no' => 0, 'linked' => false];
+        $draft    = ['cpl_id' => ProposalModel::DRAFT_PREFIX . 'abc123', 'created_by' => 5];
+        $numbered = ['cpl_id' => 'QUO/2026/11/0007', 'created_by' => 5];
+
+        $this->assertNull(DeletionService::discardBlock($draft, $facts, 5, false));
+        $this->assertNull(DeletionService::discardBlock($draft, $facts, 9, true), 'records.view_all may discard any draft');
+        $this->assertSame('Deletions.discardNotOwn', DeletionService::discardBlock($draft, $facts, 9, false));
+        $this->assertSame('Deletions.discardNumbered', DeletionService::discardBlock($numbered, $facts, 5, true));
+        $this->assertSame('Deletions.blockProposalSent', DeletionService::discardBlock($draft, ['revision_no' => 1] + $facts, 5, false));
+        $this->assertSame('Deletions.blockProposalLinked', DeletionService::discardBlock($draft, ['linked' => true] + $facts, 5, false));
+    }
+
+    public function testChildrenGoWithProposalAndContract(): void
+    {
+        $proposal = DeletionService::TYPES['proposal']['children'];
+        $contract = DeletionService::TYPES['contract']['children'];
+
+        $this->assertSame(['proposal_id', ['done_at' => null]], $proposal[ActivityModel::class], 'only open activities');
+        $this->assertSame(['entity_id', ['entity_type' => 'proposal']], $proposal[AttachmentModel::class]);
+        $this->assertSame(['contract_id', ['done_at' => null]], $contract[ActivityModel::class]);
+        $this->assertSame(['entity_id', ['entity_type' => 'contract']], $contract[AttachmentModel::class]);
     }
 
     public function testUrl(): void

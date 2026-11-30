@@ -229,7 +229,7 @@ if (user_can('purchases.receive') && $open) {
                     <thead class="small"><tr><th><?= lang('App.description') ?></th><th class="text-end"><?= lang('Purchases.openQty') ?></th><th class="text-end" style="width: 9rem"><?= lang('Purchases.receiveNow') ?></th></tr></thead>
                     <tbody>
                         <?php foreach ($items as $item) : ?>
-                            <?php $rest = bcsub((string) $item['quantity'], (string) $item['received_qty'], 3) ?>
+                            <?php $rest = (string) $item['open_qty'] ?>
                             <?php if (bccomp($rest, '0', 3) > 0) : ?>
                                 <tr>
                                     <td><?= esc(up($item['item_title'])) ?></td>

@@ -1,6 +1,6 @@
 /**
- * Record-payment form: live summary of cash + withheld taxes against the open balance (exact cents).
- * Needs document-items.js (App.toScaled, App.formatIdr).
+ * Record-payment form: live summary of cash + withheld taxes against the open balance, calculated on the server
+ * (POST form[data-calc-url] = api/calc/payment/{invoice}; the balance is read from the database).
  */
 (() => {
     'use strict';
@@ -11,20 +11,29 @@
         return;
     }
 
-    const balance = App.toScaled(form.dataset.balance, 2);
-    const out = (key, cents) => { form.querySelector(`[data-sum="${key}"]`).textContent = App.formatIdr(cents); };
+    const calc = App.serverCalc(form.dataset.calcUrl, {
+        area: form.querySelector('[data-sum="after"]')?.closest('div.card, div') ?? null,
+        collect() {
+            const data = new FormData();
+            data.append('amount', document.getElementById('amount').value);
+            form.querySelectorAll('[data-withheld]').forEach((input) => data.append(input.name, input.value));
+            return data;
+        },
+        render(result) {
+            ['cash', 'withheld', 'after'].forEach((key) => {
+                form.querySelector(`[data-sum="${key}"]`).textContent = result[key];
+            });
+            form.querySelector('[data-over]').hidden = !result.over;
+        },
+        fail() {
+            form.querySelectorAll('[data-sum]').forEach((cell) => { cell.textContent = '—'; });
+        },
+    });
 
-    function update() {
-        const cash = App.toScaled(document.getElementById('amount').value, 2);
-        let withheld = 0n;
-        form.querySelectorAll('[data-withheld]').forEach((input) => { withheld += App.toScaled(input.value, 2); });
-        const after = balance - cash - withheld;
-        out('cash', cash);
-        out('withheld', withheld);
-        out('after', after);
-        form.querySelector('[data-over]').hidden = after >= 0n;
-    }
-
-    form.addEventListener('input', update);
-    update();
+    form.addEventListener('input', (event) => {
+        if (event.target.matches('#amount, [data-withheld]')) {
+            calc.schedule();
+        }
+    });
+    calc.now();
 })();

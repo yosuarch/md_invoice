@@ -16,6 +16,7 @@ $cell = static function (mixed $value, ?string $format): string {
         'percent' => $value === null ? '<span class="text-body-secondary">-</span>' : esc(rtrim(rtrim((string) $value, '0'), '.')) . '%',
         'money'   => (float) $value > 0 ? esc(format_idr($value, 0)) : '<span class="text-body-secondary">-</span>',
         'date'    => $value ? esc(format_date((string) $value)) : '<span class="text-body-secondary">' . esc(lang('Settings.open')) . '</span>',
+        'formula' => $value ? '<code class="small">' . esc((string) $value) . '</code>' : '<span class="text-body-secondary small">' . esc(lang('Settings.taxFormulaDefault')) . '</span>',
         'bool'    => $value ? '<i class="bi bi-check-circle-fill text-success" title="' . esc(lang('App.yes'), 'attr') . '"></i>' : '<i class="bi bi-dash text-body-secondary" title="' . esc(lang('App.no'), 'attr') . '"></i>',
         default   => esc((string) ($value ?? '')),
     };

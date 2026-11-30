@@ -43,7 +43,7 @@ $aid      = (int) $a['id'];
                 <?= esc(lang('Activities.type_' . $a['activity_type'])) ?>
                 <?php if ($showSchool && $a['customer_id']) : ?> · <a href="<?= site_url('customers/' . $a['customer_id']) ?>" class="text-reset"><?= esc(up((string) $a['customer_name'])) ?></a><?php endif ?>
                 <?php if ($a['contact_id']) : ?> · <a href="<?= site_url('contacts/' . $a['contact_id']) ?>" class="text-reset"><i class="bi bi-person me-1"></i><?= esc(up(trim($a['cp_first_name'] . ' ' . ($a['cp_last_name'] ?? '')))) ?></a><?php endif ?>
-                <?php if ($a['proposal_id']) : ?> · <a href="<?= site_url('proposals/' . $a['proposal_id']) ?>" class="text-reset font-monospace"><?= esc($a['proposal_number']) ?></a><?php endif ?>
+                <?php if ($a['proposal_id']) : ?> · <a href="<?= site_url('proposals/' . $a['proposal_id']) ?>" class="text-reset font-monospace"><?= esc(\App\Models\ProposalModel::displayNumber(['cpl_id' => $a['proposal_number'], 'id' => $a['proposal_id']])) ?></a><?php endif ?>
                 <?php if ($a['invoice_id']) : ?> · <a href="<?= site_url('invoices/' . $a['invoice_id']) ?>" class="text-reset font-monospace"><?= esc($a['invoice_number']) ?></a><?php endif ?>
                 · <?= esc($open ? lang('Activities.for', [$name($a['assignee_name'], $a['assignee_username'])]) : lang('Activities.by', [$name($a['creator_name'], $a['creator_username'])])) ?>
             </div>

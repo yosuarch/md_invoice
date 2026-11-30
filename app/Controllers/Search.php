@@ -49,7 +49,7 @@ class Search extends BaseController
             if ($user->can('proposals.view')) {
                 $rows = $scope->proposals((new ProposalModel())->search(['q' => $q]))->findAll(self::LIMIT);
                 $groups[] = $this->group(lang('Nav.proposals'), 'file-earmark-text', 'proposals', $q, array_map(static fn (array $r): array => [
-                    'title'  => $r['cpl_id'] . ' · ' . $r['cpl_proposal_title'],
+                    'title'  => ProposalModel::displayNumber($r) . ' · ' . $r['cpl_proposal_title'],
                     'detail' => $r['customer_name'] . ' · ' . format_idr($r['grand_total'], 0),
                     'url'    => site_url('proposals/' . $r['id']),
                 ], $rows));

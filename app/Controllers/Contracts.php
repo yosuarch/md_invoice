@@ -86,6 +86,7 @@ class Contracts extends BaseController
         return view('contracts/show', [
             'contract'  => $contract,
             'usage'     => $this->service->usage($id),
+            'wh'        => (new \App\Services\WithholdingEstimate())->forContract($contract),
             'callOffs'  => $callOffs,
             'purchaseOrders' => $orders,
             'addenda'   => (new ContractAddendumModel())->forContract($id),
@@ -96,7 +97,8 @@ class Contracts extends BaseController
             'prices'    => (new \App\Models\ContractPriceModel())->forContract($id),
             'stages'    => $stages = (new \App\Models\ContractStageModel())->forContract($id),
             'stageBlocks' => (new \App\Services\ContractStageService())->blocks($contract, $stages),
-            'project'   => (new \App\Services\ContractStageService())->projectProposal($id),
+            'project'   => $project = (new \App\Services\ContractStageService())->projectProposal($id),
+            'stagePlan' => \App\Services\ContractStageService::planAmounts(isset($project['grand_total']) ? (string) $project['grand_total'] : null, $stages),
             'missing'   => $contract['status'] === 'DRAFT' ? $this->service->missing($contract) : [],
         ]);
     }

@@ -110,7 +110,7 @@ final class ActivityPanel
 
         if (user_can('proposals.view')) {
             foreach ($scope->proposals((new ProposalModel())->search(['customer' => (string) $customerId]))->findAll(30) as $p) {
-                $proposals[(int) $p['id']] = $p['cpl_id'] . ' · ' . up($p['cpl_proposal_title']);
+                $proposals[(int) $p['id']] = \App\Models\ProposalModel::displayNumber($p) . ' · ' . up($p['cpl_proposal_title']);
             }
         }
 

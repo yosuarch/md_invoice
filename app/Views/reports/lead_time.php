@@ -136,7 +136,7 @@ foreach ($steps as $s) {
                     <tbody>
                         <?php foreach ($report['rows'] as $r) : ?>
                             <tr>
-                                <td class="text-nowrap"><a href="<?= site_url('proposals/' . (int) $r['id']) ?>" class="font-monospace"><?= esc($r['cpl_id']) ?></a></td>
+                                <td class="text-nowrap"><a href="<?= site_url('proposals/' . (int) $r['id']) ?>" class="font-monospace"><?= esc(\App\Models\ProposalModel::displayNumber($r)) ?></a></td>
                                 <td><?= esc(up($r['customer_name'])) ?><?php if (! empty($r['rep_name'])) : ?><div class="small text-body-secondary"><?= esc(up($r['rep_name'])) ?></div><?php endif ?></td>
                                 <td class="text-nowrap small"><?= esc(format_date($r['finished'])) ?></td>
                                 <?php foreach ($steps as $s) : ?>

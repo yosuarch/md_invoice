@@ -98,7 +98,7 @@ class Verify extends BaseController
                 $p = (new ProposalModel())->withDetails()->find($id);
 
                 return $p === null ? null : $this->result($label, [
-                    'Nomor' => $p['cpl_id'], 'Tanggal' => format_date_id($p['created_at']), 'Kepada' => up($p['customer_name']),
+                    'Nomor' => ProposalModel::displayNumber($p, 'id'), 'Tanggal' => format_date_id($p['created_at']), 'Kepada' => up($p['customer_name']),
                     'Perihal' => $p['cpl_proposal_title'], 'Total' => format_idr($p['grand_total']),
                 ], ! in_array($p['status_code'], [ProposalWorkflow::CANCEL_BY_CLIENT, ProposalWorkflow::CANCEL_BY_STORE], true), ProposalWorkflow::label($p['status_code']));
 

@@ -19,6 +19,7 @@ $radio = static function (string $name, array $options, string $current): string
     return $html;
 };
 $exampleRows = static fn (array $result): string => '<tr><td>' . esc(lang('Settings.calcDpp')) . '</td><td class="text-end text-nowrap" data-ex="subtotal">' . esc(format_idr($result['subtotal'], 2)) . '</td></tr>'
+    . '<tr' . ($result['dpp_total'] === null ? ' hidden' : '') . ' data-ex-row="dpp_total"><td>' . esc(lang('Settings.calcDppOther')) . '</td><td class="text-end text-nowrap" data-ex="dpp_total">' . esc($result['dpp_total'] !== null ? format_idr($result['dpp_total'], 2) : '') . '</td></tr>'
     . '<tr><td>' . esc(lang('Settings.calcTax')) . '</td><td class="text-end text-nowrap" data-ex="tax_total">' . esc(format_idr($result['tax_total'], 2)) . '</td></tr>'
     . '<tr class="fw-semibold"><td>' . esc(lang('Settings.calcTotal')) . '</td><td class="text-end text-nowrap" data-ex="grand_total">' . esc(format_idr($result['grand_total'], 2)) . '</td></tr>';
 ?>
@@ -42,7 +43,7 @@ $exampleRows = static fn (array $result): string => '<tr><td>' . esc(lang('Setti
     <div class="col-12 col-lg-7">
         <div class="card shadow-sm">
             <div class="card-body">
-                <!-- full page load after saving, so every page gets the new settings (window.AppCalc in the head) -->
+                <!-- full page load after saving (settings are read on the server for every preview) -->
                 <form action="<?= site_url('settings/calculation') ?>" method="post" class="row g-4" novalidate id="calculation-form" hx-boost="false">
                     <?= csrf_field() ?>
                     <fieldset class="col-12">
@@ -81,12 +82,12 @@ $exampleRows = static fn (array $result): string => '<tr><td>' . esc(lang('Setti
         </div>
     </div>
     <div class="col-12 col-lg-5">
-        <div class="card shadow-sm" id="calculation-examples" data-examples="<?= esc(json_encode(\App\Controllers\Settings\Calculation::EXAMPLES), 'attr') ?>">
+        <div class="card shadow-sm" id="calculation-examples" data-url="<?= site_url('api/calc/settings') ?>">
             <div class="card-header bg-white fw-semibold"><?= lang('Settings.calcExample') ?></div>
             <div class="card-body small">
-                <div class="fw-semibold mb-1"><?= lang('Settings.calcExampleIncl') ?></div>
+                <div class="fw-semibold mb-1"><?= esc(lang('Settings.calcExampleIncl', [\App\Controllers\Settings\Calculation::exampleTaxLabel()])) ?></div>
                 <table class="table table-sm mb-3" data-example="incl"><tbody><?= $exampleRows($examples['incl']) ?></tbody></table>
-                <div class="fw-semibold mb-1"><?= lang('Settings.calcExampleExcl') ?></div>
+                <div class="fw-semibold mb-1"><?= esc(lang('Settings.calcExampleExcl', [\App\Controllers\Settings\Calculation::exampleTaxLabel()])) ?></div>
                 <div class="text-body-secondary mb-1">10.333,33 + 20.454,55 + 5.050,51</div>
                 <table class="table table-sm mb-0" data-example="excl"><tbody><?= $exampleRows($examples['excl']) ?></tbody></table>
             </div>

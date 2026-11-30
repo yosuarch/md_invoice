@@ -5,6 +5,7 @@
  * @var array<string, mixed>       $invoice     Invoice with details.
  * @var list<array<string, mixed>> $items
  * @var list<array<string, mixed>> $withholding Expected withholding rows (stored, or preview for drafts).
+ * @var array<string, mixed>       $wh          InvoiceModel::withholdingSummary() (rows, total, net).
  * @var array<string, mixed>       $customer
  * @var array<string, mixed>|null  $bank
  * @var array<string, mixed>|null  $agreement
@@ -15,14 +16,10 @@
 
 use App\Models\InvoiceModel;
 use App\Services\InvoiceWorkflow;
-use App\Services\WithholdingCalculator;
 
 $isDraft  = $invoice['status_code'] === InvoiceWorkflow::DRAFT;
-$whTotal  = $isDraft ? WithholdingCalculator::total($withholding) : (string) $invoice['withholding_total'];
-$net      = bcsub((string) $invoice['grand_total'], $whTotal, 2);
 $balance  = InvoiceModel::balance($invoice);
-$received = bcadd(bcadd((string) $invoice['amount_paid'], (string) $invoice['withheld_total'], 2), (string) $invoice['credit_total'], 2);
-$kinds    = ['PPN' => 'PPN dipungut bendahara', 'PPH22' => 'PPh Pasal 22', 'PPH23' => 'PPh Pasal 23', 'PPH_FINAL' => 'PPh Final UMKM (PP 55/2022)'];
+$received = InvoiceModel::settledAmount($invoice);
 $notes    = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($company['invoice_terms'] ?? '')))));
 ?>
 <?= $this->extend('pdf/layout') ?>
@@ -78,13 +75,7 @@ $notes    = array_values(array_filter(array_map('trim', preg_split('/\R/', (stri
                     <tr><td>Ongkos kirim</td><td class="right nowrap"><?= esc(format_idr($invoice['shipping_cost'])) ?></td></tr>
                 <?php endif ?>
                 <tr class="grand"><td>Total tagihan</td><td class="right nowrap"><?= esc(format_idr($invoice['grand_total'])) ?></td></tr>
-                <?php if (bccomp($whTotal, '0', 2) > 0) : ?>
-                    <tr><td colspan="2" class="small muted" style="padding-top: 6pt">Perkiraan pajak yang dipungut/dipotong bendahara:</td></tr>
-                    <?php foreach ($withholding as $w) : ?>
-                        <tr><td class="small"><?= esc($kinds[$w['tax_kind']] ?? $w['tax_kind']) ?> (<?= esc(rtrim(rtrim((string) $w['rate'], '0'), '.')) ?>%)</td><td class="right nowrap small">−<?= esc(format_idr($w['amount'])) ?></td></tr>
-                    <?php endforeach ?>
-                    <tr><td class="bold">Perkiraan diterima (netto)</td><td class="right nowrap bold"><?= esc(format_idr($net)) ?></td></tr>
-                <?php endif ?>
+                <?= pdf_part('withholding', ['wh' => $wh, 'note' => null]) ?>
                 <?php if (! $isDraft && bccomp($received, '0', 2) > 0) : ?>
                     <tr><td class="small" style="padding-top: 6pt">Sudah dibayar / dipotong</td><td class="right nowrap small" style="padding-top: 6pt">−<?= esc(format_idr($received)) ?></td></tr>
                     <tr><td class="bold">Sisa tagihan</td><td class="right nowrap bold"><?= esc(format_idr(bccomp($balance, '0', 2) > 0 ? $balance : '0')) ?></td></tr>

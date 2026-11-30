@@ -2,6 +2,7 @@
 /**
  * Surat Perintah Kerja (SPK) / agreement PDF. PIHAK PERTAMA = store (Penyedia), PIHAK KEDUA = customer (Pemesan).
  *
+ * @var array<string, mixed>|null $wh Estimated treasurer withholding (WithholdingEstimate::summary()).
  * @var array<string, mixed>       $agreement
  * @var array<string, mixed>       $proposal  Proposal with details.
  * @var list<array<string, mixed>> $items
@@ -74,6 +75,7 @@ $row = static fn (string $label, string $value): string => '<tr><td class="muted
     <tr><td>Subtotal (DPP)</td><td class="right nowrap"><?= esc(format_idr($proposal['subtotal'])) ?></td></tr>
     <tr><td>PPN</td><td class="right nowrap"><?= esc(format_idr($proposal['tax_total'])) ?></td></tr>
     <tr class="grand"><td>Nilai pekerjaan</td><td class="right nowrap"><?= esc(format_idr($proposal['grand_total'])) ?></td></tr>
+    <?= pdf_part('withholding', ['wh' => $wh ?? null, 'note' => null]) ?>
 </table>
 
 <?php if ($terms !== []) : ?>

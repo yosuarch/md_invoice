@@ -25,7 +25,7 @@ class InvoiceModel extends BaseModel
     protected $allowedFields = [
         'invoice_number', 'customer_id', 'proposal_id', 'contract_stage_id', 'billing_address', 'customer_tax_id', 'issue_date', 'due_date',
         'payment_term_id', 'payment_method_id', 'shipment_id', 'bank_account_id', 'status_id', 'funding_source_id', 'sales_rep_id',
-        'subtotal', 'discount_total', 'tax_total', 'shipping_cost', 'grand_total', 'withholding_total', 'amount_paid',
+        'subtotal', 'dpp_total', 'discount_total', 'tax_total', 'shipping_cost', 'grand_total', 'withholding_total', 'amount_paid',
         'withheld_total', 'credit_total', 'refunded_total', 'notes', 'issued_at', 'void_reason', 'voided_at', 'voided_by', 'created_by',
     ];
     protected array $nullable = [
@@ -89,6 +89,46 @@ class InvoiceModel extends BaseModel
         $balance = bcsub($balance, (string) $invoice['withheld_total'], 2);
 
         return bcadd($balance, (string) ($invoice['refunded_total'] ?? '0'), 2);
+    }
+
+    /**
+     * Invoice total not yet credited: grand_total − credit_total (the most a new credit note may take).
+     *
+     * @param array<string, mixed> $invoice Invoice row.
+     *
+     * @return string Decimal string.
+     */
+    public static function uncredited(array $invoice): string
+    {
+        return bcsub((string) $invoice['grand_total'], (string) $invoice['credit_total'], 2);
+    }
+
+    /**
+     * What is settled so far: cash received + taxes withheld + credit notes (the "already paid / withheld" line).
+     *
+     * @param array<string, mixed> $invoice Invoice row.
+     *
+     * @return string Decimal string.
+     */
+    public static function settledAmount(array $invoice): string
+    {
+        return bcadd(bcadd((string) $invoice['amount_paid'], (string) $invoice['withheld_total'], 2), (string) $invoice['credit_total'], 2);
+    }
+
+    /**
+     * Expected withholding of an invoice for display: the stored rows and total once issued, the live estimate
+     * while it is a draft (WithholdingEstimate::summary(): rows, total, net).
+     *
+     * @param array<string, mixed>       $invoice Invoice row with status_code.
+     * @param list<array<string, mixed>> $rows    Stored invoice_withholding rows (issued) or the draft estimate.
+     *
+     * @return array{rows: list<array<string, mixed>>, total: string, net: string, gross: string}
+     */
+    public static function withholdingSummary(array $invoice, array $rows): array
+    {
+        $isDraft = ($invoice['status_code'] ?? '') === \App\Services\InvoiceWorkflow::DRAFT;
+
+        return \App\Services\WithholdingEstimate::summary($rows, (string) $invoice['grand_total'], $isDraft ? null : (string) $invoice['withholding_total']);
     }
 
     /**

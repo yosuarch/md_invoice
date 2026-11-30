@@ -4,6 +4,7 @@
  * store = Pembeli, orders = purchase orders) or another party (Mitra). PIHAK PERTAMA = store, PIHAK KEDUA = the party
  * ($customer: PrintDocuments::contractParty()).
  *
+ * @var array<string, mixed>|null $wh Estimated treasurer withholding (WithholdingEstimate::summary()).
  * @var array<string, mixed>       $contract ContractModel::withDetails() row.
  * @var array<string, mixed>       $customer
  * @var list<array<string, mixed>> $addenda
@@ -64,6 +65,9 @@ $row   = static fn (string $label, string $value): string => '<tr><td class="mut
     <?php if (! empty($contract['scope_name'])) : ?><?= $row('Lingkup', esc($contract['scope_name'])) ?><?php endif ?>
     <?php if ($contract['budget_ceiling'] !== null) : ?>
         <?= $row($kind === 'CUSTOMER' ? 'Nilai pagu' : 'Nilai perjanjian', '<span class="bold">' . esc(format_idr($contract['budget_ceiling'])) . '</span> (termasuk PPN)<br><span style="font-style: italic">' . esc(terbilang($contract['budget_ceiling'])) . '</span>') ?>
+    <?php endif ?>
+    <?php if (! empty($wh) && $wh['rows'] !== []) : ?>
+        <?= $row('Perkiraan pajak bendahara', '<table class="totals" style="width: 100%">' . pdf_part('withholding', ['wh' => $wh, 'note' => 'Perkiraan atas nilai pagu; perkiraan pasti tercantum pada setiap pesanan.']) . '</table>') ?>
     <?php endif ?>
     <?= $row('Masa berlaku', esc(format_date_id($contract['start_date']) . ' s.d. ' . format_date_id($contract['end_date']))) ?>
     <?php if ($kind === 'CUSTOMER' && ! empty($contract['funding_source_name'])) : ?><?= $row('Sumber dana', esc($contract['funding_source_name'])) ?><?php endif ?>

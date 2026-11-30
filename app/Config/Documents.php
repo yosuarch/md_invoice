@@ -37,6 +37,16 @@ class Documents extends BaseConfig
     public int $proposalValidDays = 30;
 
     /**
+     * Days after sending a proposal until the automatic follow-up call is due (0 = no automatic follow-up).
+     */
+    public int $proposalFollowUpDays = 3;
+
+    /**
+     * Days before "valid until" of a sent proposal when `php spark proposals:check` creates a reminder task (once).
+     */
+    public int $proposalExpiryNoticeDays = 3;
+
+    /**
      * Group the store belongs to, printed in the footer of every PDF ("bagian dari grup ...").
      */
     public string $groupName = "de'makmur";

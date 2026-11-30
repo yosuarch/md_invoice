@@ -69,4 +69,36 @@ class Agreements extends BaseController
 
         return redirect()->to("proposals/{$proposalId}")->with('message', lang('Messages.spkSaved'));
     }
+
+    /**
+     * One click: create the SPK with the prefilled values (AgreementService::defaults()); they can be edited later.
+     * When something is missing (e.g. no headmaster recorded as signatory) the form opens with the errors.
+     *
+     * @param int $proposalId Proposal id.
+     *
+     * @return RedirectResponse
+     */
+    public function quick(int $proposalId): RedirectResponse
+    {
+        $this->guardProposal($proposalId);
+
+        $proposal = $this->findOr404((new ProposalModel())->withDetails(), $proposalId);
+        $service  = new AgreementService();
+
+        if ((new AgreementModel())->forProposal($proposalId) !== null) {
+            return redirect()->to("proposals/{$proposalId}");
+        }
+
+        try {
+            $service->save($proposalId, $service->defaults($proposal), $this->userId());
+        } catch (ValidationFailed $e) {
+            return redirect()->to("proposals/{$proposalId}/agreement")->with('errors', $e->errors);
+        } catch (RuntimeException $e) {
+            return redirect()->to("proposals/{$proposalId}")->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            return $this->failed($e, 'Agreement quick create');
+        }
+
+        return redirect()->to("proposals/{$proposalId}")->with('message', lang('Messages.spkSaved'));
+    }
 }

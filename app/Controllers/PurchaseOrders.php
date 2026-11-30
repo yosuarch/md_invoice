@@ -306,7 +306,7 @@ class PurchaseOrders extends BaseController
                 'quantity' => decimal_input($i['quantity']), 'unit_price' => decimal_input($i['unit_price']), 'tax_code' => $i['tax_code'] ?? '',
             ], $items),
             'vendors' => (new VendorModel())->activeOptions($vendorId ?: null),
-            'taxes'   => (new TaxRateModel())->validOn(date('Y-m-d')),
+            'taxes'   => array_map(static fn (array $r): string => TaxRateModel::label((string) $r['code'], (string) $r['rate'], $r['dpp_numerator'] ?? null, $r['dpp_denominator'] ?? null, $r['formula'] ?? null), (new TaxRateModel())->rowsOn(date('Y-m-d'))),
         ]);
     }
 

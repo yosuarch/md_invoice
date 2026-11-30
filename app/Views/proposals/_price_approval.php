@@ -3,7 +3,7 @@
  * Below-minimum prices of a proposal: state, flagged lines, management decision (prices.override) and the log.
  *
  * @var array<string, mixed>       $proposal Proposal (price_approval).
- * @var list<array<string, mixed>> $items    Lines (min_price_at_entry).
+ * @var list<array<string, mixed>> $items    Lines (min_price_at_entry, net_unit_price).
  * @var list<array<string, mixed>> $priceLog ProposalPriceApprovalModel::forProposal() (newest first).
  * @var bool                       $canDecide prices.override.
  * @var int                        $pid      Proposal id.
@@ -39,10 +39,9 @@ $tone = ['PENDING' => 'warning', 'REJECTED' => 'danger', 'APPROVED' => 'success'
                 <thead><tr><th><?= lang('App.description') ?></th><th class="text-end"><?= lang('Proposals.priceOnLine') ?></th><th class="text-end"><?= lang('Proposals.priceMinimum') ?></th></tr></thead>
                 <tbody>
                     <?php foreach ($flagged as $f) : ?>
-                        <?php $net = (float) $f['cpi_quantity'] > 0 ? bcdiv(bcsub(bcmul((string) $f['cpi_quantity'], (string) $f['unit_price'], 6), (string) $f['discount_amount'], 6), (string) $f['cpi_quantity'], 6) : (string) $f['unit_price'] ?>
                         <tr>
                             <td><?= esc(up($f['item_title'])) ?></td>
-                            <td class="text-end text-danger text-nowrap"><?= esc(format_price($net)) ?></td>
+                            <td class="text-end text-danger text-nowrap"><?= esc(format_price($f['net_unit_price'])) ?></td>
                             <td class="text-end text-nowrap"><?= esc(format_idr($f['min_price_at_entry'])) ?></td>
                         </tr>
                     <?php endforeach ?>

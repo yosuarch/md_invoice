@@ -17,8 +17,8 @@ $title = $isNew ? lang('Agreements.newSpk') : lang('Agreements.spkNo', [$agreeme
 
 <?= view('components/page_header', [
     'title'      => $title,
-    'subtitle'   => $proposal['cpl_id'] . ' · ' . up($proposal['customer_name']) . ' · ' . format_idr($proposal['grand_total']),
-    'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [$proposal['cpl_id'], site_url("proposals/{$pid}")], [lang('Agreements.spk'), '']],
+    'subtitle'   => \App\Models\ProposalModel::displayNumber($proposal) . ' · ' . up($proposal['customer_name']) . ' · ' . format_idr($proposal['grand_total']),
+    'breadcrumb' => [[lang('Proposals.proposals'), site_url('proposals')], [\App\Models\ProposalModel::displayNumber($proposal), site_url("proposals/{$pid}")], [lang('Agreements.spk'), '']],
 ]) ?>
 
 <div class="alert alert-info small"><i class="bi bi-info-circle me-1"></i>

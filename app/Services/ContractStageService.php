@@ -97,6 +97,46 @@ final class ContractStageService
     }
 
     /**
+     * Amount (incl. tax) of each stage of a project value and the sum of the percentages (pure, for display): each
+     * stage R(value × percent / 100); the last stage takes what is left when the plan totals 100 %.
+     *
+     * @param string|null                $value  Project total incl. tax (null = no approved project yet).
+     * @param list<array<string, mixed>> $stages Stages (id, percent), in order.
+     * @param CalcSettings|null          $s      Rounding (null = the company's).
+     *
+     * @return array{amounts: array<int, string|null>, percent_total: string, complete: bool}
+     */
+    public static function planAmounts(?string $value, array $stages, ?CalcSettings $s = null): array
+    {
+        $sum = '0';
+
+        foreach ($stages as $stage) {
+            $sum = bcadd($sum, (string) $stage['percent'], 2);
+        }
+
+        $complete = bccomp($sum, '100', 2) === 0;
+        $amounts  = [];
+        $given    = '0';
+        $last     = array_key_last($stages);
+
+        foreach ($stages as $k => $stage) {
+            if ($value === null) {
+                $amounts[(int) $stage['id']] = null;
+
+                continue;
+            }
+
+            $amount = $complete && $k === $last
+                ? bcsub($value, $given, 2)
+                : ($s ?? CalcSettings::current())->round(bcdiv(bcmul($value, (string) $stage['percent'], 6), '100', 6));
+            $given  = bcadd($given, $amount, 2);
+            $amounts[(int) $stage['id']] = $amount;
+        }
+
+        return ['amounts' => $amounts, 'percent_total' => $sum, 'complete' => $complete];
+    }
+
+    /**
      * Why a stage cannot be invoiced (pure), or null.
      *
      * @param array<string, mixed> $stage      Stage (kind, planned_date, guarantee_reference, bast_number, invoice_id).
@@ -318,6 +358,9 @@ final class ContractStageService
                     'discount_amount'  => '0',
                     'tax_rate'         => $item['tax_rate'],
                     'tax_code'         => $item['tax_code'],
+                    'dpp_num'          => $item['dpp_num'] ?? null,
+                    'dpp_den'          => $item['dpp_den'] ?? null,
+                    'tax_formula'      => $item['tax_formula'] ?? null,
                     'price_base'       => 'EXCL',
                     'unit_price_incl'  => null,
                     'discount_incl'    => null,
