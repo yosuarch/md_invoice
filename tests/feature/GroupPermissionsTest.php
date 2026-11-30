@@ -10,7 +10,7 @@ use RuntimeException;
 use Tests\Support\AppTestCase;
 
 /**
- * Staff groups after the admin split: app_admin (system + everything), management (oversight + approvals),
+ * Staff groups after the admin split: app_admin (system + everything), management (whole pipeline + approvals),
  * admin (business administration without approvals).
  *
  * @internal
@@ -36,11 +36,13 @@ final class GroupPermissionsTest extends AppTestCase
             $this->assertTrue($appAdmin->can($permission), "app_admin: {$permission}");
         }
 
+        // Management (since 2026-11-24): the whole business pipeline plus all approvals; no settings, no system tasks.
         $management = $user('management');
-        foreach ([...$approvals, 'records.view_all', 'reports.view', 'proposals.view', 'invoices.view', 'payments.view'] as $permission) {
+        $pipeline   = ['proposals.manage', 'invoices.manage', 'payments.record', 'credit_notes.manage', 'deliveries.manage', 'customers.manage', 'products.manage', 'contracts.manage', 'contracts.approve', 'purchases.manage', 'tasks.assign'];
+        foreach ([...$approvals, ...$pipeline, 'records.view_all', 'records.delete_approve', 'reports.view'] as $permission) {
             $this->assertTrue($management->can($permission), "management: {$permission}");
         }
-        foreach ([...$system, 'settings.manage', 'proposals.manage', 'invoices.manage', 'payments.record', 'credit_notes.manage', 'deliveries.manage', 'customers.manage'] as $permission) {
+        foreach ([...$system, 'settings.manage', 'records.delete_request'] as $permission) {
             $this->assertFalse($management->can($permission), "management must not: {$permission}");
         }
 
@@ -48,7 +50,7 @@ final class GroupPermissionsTest extends AppTestCase
         foreach ([...$business, 'records.view_all'] as $permission) {
             $this->assertTrue($admin->can($permission), "admin: {$permission}");
         }
-        foreach ([...$approvals, ...$system] as $permission) {
+        foreach ([...$approvals, ...$system, 'records.delete_approve'] as $permission) {
             $this->assertFalse($admin->can($permission), "admin must not: {$permission}");
         }
     }

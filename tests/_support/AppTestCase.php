@@ -31,7 +31,9 @@ use CodeIgniter\Test\DatabaseTestTrait;
  */
 abstract class AppTestCase extends CIUnitTestCase
 {
-    use DatabaseTestTrait;
+    use DatabaseTestTrait {
+        regressDatabase as private rollBackAllMigrations;
+    }
 
     protected $migrate     = true;
     protected $migrateOnce = true;
@@ -42,6 +44,22 @@ abstract class AppTestCase extends CIUnitTestCase
 
     /** Permission checker that allows everything (service calls on behalf of an admin). */
     protected \Closure $canAll;
+
+    /**
+     * Roll back all migrations before a test class rebuilds the schema. Tasks left by an earlier class are removed
+     * first: migration 2026-11-24-300001 refuses to roll back while tasks exist (a guard for real databases). Only on
+     * a test database (Config\Database refuses others in the testing environment; checked again here).
+     *
+     * @return void
+     */
+    protected function regressDatabase()
+    {
+        if (str_starts_with((string) $this->db->getDatabase(), 'test') && $this->db->tableExists('crm_activity', false)) {
+            $this->db->query('DELETE FROM `crm_activity`');
+        }
+
+        $this->rollBackAllMigrations();
+    }
 
     protected function setUp(): void
     {
