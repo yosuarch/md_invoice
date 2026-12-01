@@ -55,6 +55,7 @@ class Navigation extends BaseConfig
             ['label' => 'Nav.payments', 'uri' => 'payments',     'icon' => 'cash-coin',        'permission' => 'payments.view'],
             ['label' => 'Nav.creditNotes', 'uri' => 'credit-notes', 'icon' => 'arrow-return-left', 'permission' => 'credit_notes.manage'],
             ['label' => 'Nav.reports', 'uri' => 'reports',      'icon' => 'bar-chart-line',    'permission' => 'reports.view'],
+            ['label' => 'Nav.exports', 'uri' => 'exports',      'icon' => 'download',          'permission' => 'export.use'],
         ],
         'Nav.purchasing' => [
             ['label' => 'Nav.purchaseOrders', 'uri' => 'purchase-orders', 'icon' => 'cart-check', 'permission' => 'purchases.view'],

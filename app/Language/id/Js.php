@@ -38,4 +38,6 @@ return [
     'stagesTotal' => 'Total {0} %',
     'calcFailed' => 'Jumlah tidak dapat dihitung. Jumlah dihitung ulang saat disimpan.',
     'splitTotal' => 'Total {0} · {1}',
+    'exportRows' => '{0} baris',
+    'exportPreviewFailed' => 'Pratinjau tidak dapat dimuat. File tetap dapat diunduh.',
 ];

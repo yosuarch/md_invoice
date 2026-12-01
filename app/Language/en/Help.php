@@ -48,4 +48,6 @@ return [
     'summary_settings' => 'Company profile, bank accounts, lookups and tax rules.',
     'topic_system' => 'System administration',
     'summary_system' => 'Users and groups, backups, numbering, calculation, audit log and daily jobs.',
+    'topic_exports' => 'Export data',
+    'summary_exports' => 'Choose a dataset, the columns (also from linked records) and filters, then download Excel or CSV or save it as a template.',
 ];

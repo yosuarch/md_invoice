@@ -63,4 +63,5 @@ return [
     'deliverySplit' => 'Stok sendiri: tanpa PO. Pemasok: draf PO dibuat untuk pengiriman ini saat surat jalan disimpan.',
     'spkQuick' => 'Membuat SPK sekarang dengan isian otomatis dan memberi nomor SPK. Jika penandatangan belum ada, formulir dibuka.',
     'proposalDuplicate' => 'Membuka penawaran baru dengan sekolah, data dan baris yang sama dengan harga hari ini. Tidak ada yang tersimpan sebelum formulir disimpan.',
+    'exportDownload' => 'Mengunduh file dengan kolom dan filter yang dipilih. Hanya data yang boleh Anda lihat yang ikut; setiap ekspor dicatat di log audit.',
 ];

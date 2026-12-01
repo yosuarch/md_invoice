@@ -282,6 +282,17 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
         $routes->get('vendors', 'Reports::vendors', ['filter' => 'permission:costs.view']);
     });
 
+    // Data export (datasets, builder, preview, download, templates); preview is outside the CSRF check (read-only)
+    $routes->group('exports', ['filter' => 'permission:export.use'], static function (RouteCollection $routes): void {
+        $routes->get('', 'Exports::index');
+        $routes->get('new', 'Exports::builder');
+        $routes->post('preview', 'Exports::preview');
+        $routes->get('run', 'Exports::run');
+        $routes->post('templates', 'Exports::saveTemplate');
+        $routes->post('templates/(:num)', 'Exports::saveTemplate/$1');
+        $routes->post('templates/(:num)/delete', 'Exports::deleteTemplate/$1');
+    });
+
     // Quick search (top bar); results limited per module permission and AccessScope
     $routes->get('search', 'Search::index');
 

@@ -231,20 +231,7 @@ class Reports extends BaseController
      */
     private function csv(string $filename, array $header, array $rows): ResponseInterface
     {
-        $out = fopen('php://temp', 'r+b');
-        fwrite($out, "\xEF\xBB\xBF");
-
-        foreach ([$header, ...$rows] as $row) {
-            fputcsv($out, array_map(static function ($cell): string {
-                $cell = (string) ($cell ?? '');
-
-                return preg_match('/^[=+\-@\t\r]/', $cell) === 1 && ! is_numeric(str_replace(',', '.', $cell)) ? "'" . $cell : $cell;
-            }, $row), ';', '"', '');
-        }
-
-        rewind($out);
-        $body = (string) stream_get_contents($out);
-        fclose($out);
+        $body = \App\Libraries\Export\CsvWriter::toString($header, $rows);
 
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')

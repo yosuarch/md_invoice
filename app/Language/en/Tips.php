@@ -63,4 +63,5 @@ return [
     'deliverySplit' => 'Own stock: no purchase order. A vendor: a draft purchase order is created for this delivery when the note is saved.',
     'spkQuick' => 'Creates the SPK now with the prefilled values and gives it an SPK number. If a signatory is missing, the form opens instead.',
     'proposalDuplicate' => 'Opens a new proposal with the same school, header and lines at today\'s prices. Nothing is saved until you save the form.',
+    'exportDownload' => 'Downloads the file with the chosen columns and filters. Only records you may see are included; every export is recorded in the audit log.',
 ];

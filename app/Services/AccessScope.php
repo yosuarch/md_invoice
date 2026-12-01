@@ -72,6 +72,19 @@ final class AccessScope
     }
 
     /**
+     * SQL condition: the customer column is one of the user's schools ('1 = 1' when the user sees everything).
+     * Used by the data export datasets.
+     *
+     * @param string $column Qualified customer id column.
+     *
+     * @return string
+     */
+    public function customerSql(string $column): string
+    {
+        return $this->all ? '1 = 1' : $this->ownCustomerSql($column);
+    }
+
+    /**
      * SQL condition for proposals (table alias/name given).
      *
      * @param string $t Proposal table name or alias.

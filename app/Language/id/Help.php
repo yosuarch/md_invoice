@@ -48,4 +48,6 @@ return [
     'summary_settings' => 'Profil perusahaan, rekening bank, daftar pilihan dan aturan pajak.',
     'topic_system' => 'Administrasi sistem',
     'summary_system' => 'Pengguna dan grup, cadangan, penomoran, perhitungan, log audit dan tugas harian.',
+    'topic_exports' => 'Ekspor data',
+    'summary_exports' => 'Pilih kumpulan data, kolom (juga dari data terkait) dan filter, lalu unduh Excel atau CSV atau simpan sebagai templat.',
 ];

@@ -110,6 +110,8 @@ class AuthGroups extends ShieldAuthGroups
         'purchases.manage'    => 'Create, send and cancel purchase orders',
         'purchases.receive'   => 'Record goods received from vendors',
         'costs.view'          => 'See cost prices and order margins (internal)',
+        'export.use'          => 'Export data (CSV / Excel) from the datasets the user may see, with saved export templates',
+        'export.raw'          => 'Export raw values (codes, ids, ISO dates) for migration / archive',
     ];
 
     /**
@@ -121,7 +123,7 @@ class AuthGroups extends ShieldAuthGroups
         // App Administrator (developer): everything, incl. the system-only tasks and approvals as a fallback.
         'app_admin' => [
             'settings.*', 'backups.*', 'users.*', 'audit.*', 'records.*', 'tasks.*', 'contracts.*', 'customers.*', 'salesreps.*', 'contacts.*', 'crm.*', 'products.*', 'prices.*', 'proposals.*',
-            'invoices.*', 'payments.*', 'credit_notes.*', 'deliveries.*', 'reports.*', 'vendors.*', 'purchases.*', 'costs.*',
+            'invoices.*', 'payments.*', 'credit_notes.*', 'deliveries.*', 'reports.*', 'vendors.*', 'purchases.*', 'costs.*', 'export.*',
         ],
         // Management: the whole business pipeline (proposals → invoices → payments → deliveries, products, vendors,
         // purchasing) plus the approvals and deletion approvals; no settings and no system tasks.
@@ -129,7 +131,7 @@ class AuthGroups extends ShieldAuthGroups
             'records.view_all', 'records.delete_approve', 'tasks.*', 'contracts.*',
             'customers.*', 'salesreps.*', 'contacts.*', 'crm.*', 'products.*', 'prices.*',
             'proposals.*', 'invoices.*', 'payments.*', 'credit_notes.*', 'deliveries.*',
-            'reports.*', 'vendors.*', 'purchases.*', 'costs.*',
+            'reports.*', 'vendors.*', 'purchases.*', 'costs.*', 'export.*',
         ],
         // Administrator: full business administration; no approvals and no system tasks
         // (users, backups, calculation / numbering settings, audit log stay with app_admin).
@@ -138,7 +140,7 @@ class AuthGroups extends ShieldAuthGroups
             'proposals.view', 'proposals.manage',
             'invoices.view', 'invoices.manage',
             'payments.view', 'payments.record',
-            'credit_notes.*', 'deliveries.*', 'reports.*', 'vendors.*', 'purchases.*', 'costs.*',
+            'credit_notes.*', 'deliveries.*', 'reports.*', 'vendors.*', 'purchases.*', 'costs.*', 'export.use',
         ],
         // Sales: own schools only (view + contacts + activities; school data, addresses and reps stay with admin).
         'sales' => [
@@ -147,6 +149,7 @@ class AuthGroups extends ShieldAuthGroups
             'proposals.view', 'proposals.manage', 'contracts.view',
             'invoices.view',
             'deliveries.view', // view only: delivery notes are managed by the warehouse group
+            'export.use', // only their own schools and documents (AccessScope)
         ],
         'finance' => [
             'records.view_all',
@@ -159,6 +162,7 @@ class AuthGroups extends ShieldAuthGroups
             'deliveries.view',
             'reports.view',
             'vendors.view', 'purchases.view', 'costs.view',
+            'export.use',
         ],
         // Warehouse: ships the goods of issued invoices for every school (no prices to change, no payments).
         'warehouse' => [

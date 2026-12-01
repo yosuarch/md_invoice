@@ -78,7 +78,8 @@ class Filters extends BaseFilters
             'locale', // screen language of the user (App\Filters\LocaleFilter)
             // api/calc/*: read-only live calculations (nothing is saved); a check there would rotate the per-request
             // token on every keystroke and break the form submit. Session + permission filters still apply.
-            'csrf' => ['except' => ['api/calc/*']],
+            // exports/preview: read-only data export preview (same reason).
+            'csrf' => ['except' => ['api/calc/*', 'exports/preview']],
             // 'invalidchars',
         ],
         'after' => [

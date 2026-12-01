@@ -39,4 +39,6 @@ return [
     'stagesTotal' => 'Total {0} %',
     'calcFailed' => 'Could not calculate the amounts. They are calculated again when you save.',
     'splitTotal' => 'Total {0} · {1}',
+    'exportRows' => '{0} rows',
+    'exportPreviewFailed' => 'The preview could not be loaded. You can still download the file.',
 ];

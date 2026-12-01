@@ -33,4 +33,5 @@ return [
     'tasks' => 'Tasks',
     'help' => 'Help',
     'contracts' => 'Contracts',
+    'exports' => 'Export data',
 ];
