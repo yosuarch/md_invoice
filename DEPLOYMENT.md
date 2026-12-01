@@ -73,6 +73,8 @@ mysql -u root -p md_invoice < protection.sql
 php spark db:protection-sql --check                # should report all triggers installed
 ```
 
+When MariaDB runs on another host or in its own container, give its host: `mysql -h <database.default.hostname> -u <dba user> -p <database> < protection.sql` (without `-h` the client looks for a local socket and fails with ERROR 2002). `--check` compares with the triggers the **installed code** defines (36 since 2026-11-24), so update the code and migrate before generating the SQL.
+
 Re-run this after updates that add protected tables (the release notes / `app:check` will say so), and **after every restore of a backup** (a restore rebuilds the tables, which removes their triggers; §7).
 
 The grants above are also what backups and restores need (SELECT to read, CREATE / DROP / INSERT to rebuild the tables); no extra privileges.
@@ -216,7 +218,8 @@ Then create a first backup (**Settings → Backups**), check that the scheduled 
 # optional: announce a short maintenance window (or stop the web server) while updating
 # 1. back up the database and uploaded files (section 7)
 php spark backup:create --label before-update
-# 2. copy the new code (keep .env and writable/)
+# 2. get the new code (keep .env and writable/): `master` is the released code
+git pull origin master
 composer install --no-dev --optimize-autoloader
 php spark migrate --all
 php spark db:seed DatabaseSeeder           # new lookups / number formats (existing rows are kept)
@@ -230,3 +233,13 @@ php spark app:check                        # a DBA re-runs the protection SQL if
 - Sessions: `writable/session/` (file handler); old files are cleaned up by PHP's session garbage collection.
 - Users who leave: ban them in **Users** (never delete; their name stays on documents and in the audit log).
 - Development tools must not be on the server: no `--dev` triggers, `CI_ENVIRONMENT = production`, no test database.
+
+## 11. Demo / training instance
+
+A separate copy of the app for demos, staff training and trying new features (decided 2026-12-01 instead of a sandbox mode inside production):
+
+- Own container and **own database** (never the production database); its own `.env` with `CI_ENVIRONMENT = production`, its own `app.baseURL` and encryption key. Training documents get real-looking numbers there without touching the production counters.
+- Same code as production: install and update it from `master` like §2 / §9 (migrate, seed, protection triggers, `app:check`). The protection triggers are installed there too, so training behaves like the real app (issued documents cannot be deleted).
+- Users: separate accounts per trainee (groups as in production); no real customer data unless anonymised.
+- Reset: restore a clean backup of the demo itself (**Settings → Backups** on the demo), then reinstall the triggers. Never restore a demo backup on production or the other way round.
+- Scheduled jobs are optional on the demo (run them by hand to show reminders / overdue invoices).
