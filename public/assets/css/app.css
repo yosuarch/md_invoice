@@ -723,3 +723,140 @@ button[data-tip], a[data-tip], .btn[data-tip] { cursor: pointer; }
 
 /* Live calculation from the server (App.serverCalc): faint while the answer is on its way. */
 .calc-busy [data-total], .calc-busy [data-line-total], .calc-busy [data-line-amount], .calc-busy [data-ex], .calc-busy[data-sum], [data-sum].calc-busy { opacity: .55; transition: opacity .15s; }
+
+/* ---- Dashboard: animated order pipeline (dashboard/_pipeline_flow.php) ------------------------------------------
+ * Steps in a row joined by connectors; after a step with open work the connector carries moving dots toward the next
+ * step and the icon pulses softly. Below md the steps stack with a vertical connector. No JavaScript. */
+.pf { --pf-icon: 3.25rem; --pf-idle: var(--bs-secondary-bg); }
+
+.pf-steps {
+    display: flex;
+    gap: .5rem;
+}
+
+.pf-step {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    animation: pf-enter .5s backwards cubic-bezier(.2, .8, .2, 1);
+    animation-delay: calc(var(--i) * 80ms);
+}
+
+.pf-node {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .4rem;
+    padding: .35rem .25rem;
+    color: var(--bs-body-color);
+    text-align: center;
+    text-decoration: none;
+    border-radius: .75rem;
+    transition: background-color .2s;
+}
+
+.pf-node:hover,
+.pf-node:focus-visible {
+    color: var(--bs-body-color);
+    background: var(--brand-mint);
+}
+
+.pf-icon {
+    position: relative;
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: var(--pf-icon);
+    height: var(--pf-icon);
+    font-size: 1.35rem;
+    color: var(--bs-secondary-color);
+    background: var(--pf-idle);
+    border: 2px solid var(--bs-border-color);
+    border-radius: 50%;
+    transition: transform .2s;
+}
+
+.pf-node:hover .pf-icon { transform: scale(1.06); }
+
+.pf-step.is-busy .pf-icon {
+    color: #fff;
+    background: var(--brand-teal-dark);
+    border-color: var(--brand-teal-dark);
+    animation: pf-pulse 2.4s ease-out infinite;
+    animation-delay: calc(var(--i) * 300ms);
+}
+
+.pf-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.pf-count {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    color: var(--bs-secondary-color);
+}
+
+.pf-step.is-busy .pf-count { color: var(--brand-navy); }
+.pf-label { font-size: .8125rem; font-weight: 600; }
+.pf-note { font-size: .75rem; color: var(--bs-secondary-color); }
+.pf-warn { margin-top: .3rem; font-weight: 500; white-space: normal; }
+
+/* Connector: from the right edge of this icon to the left edge of the next one. */
+.pf-link {
+    position: absolute;
+    top: calc(.35rem + var(--pf-icon) / 2 - 2px);
+    left: calc(50% + var(--pf-icon) / 2 + .25rem);
+    width: calc(100% - var(--pf-icon));
+    height: 4px;
+    border-radius: 2px;
+    background: var(--bs-border-color);
+}
+
+.pf-step.is-busy .pf-link {
+    background:
+        radial-gradient(circle, var(--brand-teal) 2px, transparent 2.5px) 0 50% / 14px 4px repeat-x,
+        color-mix(in srgb, var(--brand-teal) 22%, transparent);
+    animation: pf-flow .9s linear infinite;
+}
+
+@keyframes pf-enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pf-flow { to { background-position: 14px 50%, 0 0; } }
+@keyframes pf-pulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-teal) 45%, transparent); }
+    70%, 100% { box-shadow: 0 0 0 .7rem transparent; }
+}
+
+@media (max-width: 767.98px) {
+    .pf { --pf-icon: 2.75rem; }
+    .pf-steps { flex-direction: column; gap: .75rem; }
+    .pf-node { flex-direction: row; align-items: center; gap: .75rem; text-align: start; }
+    .pf-text { align-items: flex-start; }
+    .pf-count { font-size: 1.25rem; }
+
+    .pf-link {
+        top: calc(.35rem + var(--pf-icon) + .2rem);
+        left: calc(.25rem + var(--pf-icon) / 2 - 2px);
+        width: 4px;
+        height: calc(100% - var(--pf-icon) + .35rem);
+    }
+
+    .pf-step.is-busy .pf-link {
+        background:
+            radial-gradient(circle, var(--brand-teal) 2px, transparent 2.5px) 50% 0 / 4px 14px repeat-y,
+            color-mix(in srgb, var(--brand-teal) 22%, transparent);
+        animation-name: pf-flow-down;
+    }
+
+    @keyframes pf-flow-down { to { background-position: 50% 14px, 0 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pf-step, .pf-step .pf-icon, .pf-step .pf-link { animation: none !important; }
+}

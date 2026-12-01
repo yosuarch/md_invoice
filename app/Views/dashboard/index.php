@@ -3,7 +3,9 @@
  * @var list<array<string, mixed>>      $stats   Stat cards (see components/stat_card).
  * @var list<array<string, mixed>>|null $dueSoon Unpaid invoices by due date (null without invoices.view).
  * @var string|null                     $error
- * @var list<array<string, mixed>>      $pipeline Order pipeline work queues (stat cards with links).
+ * @var list<array<string, mixed>>      $pipeline Work queues that are not a step of the order flow (stat cards with links).
+ * @var list<array<string, mixed>>      $flow     Animated order pipeline steps (Dashboard::pipelineFlow()).
+ * @var list<array<string, mixed>>|null $followUps My open tasks due within 7 days (null when the dashboard failed).
  */
 
 use App\Models\InvoiceModel;
@@ -29,8 +31,13 @@ use App\Services\ProposalWorkflow;
     <?php endforeach ?>
 </div>
 
-<?php if ($pipeline !== []) : ?>
+<?php if ($flow !== [] || $pipeline !== []) : ?>
     <h2 class="h6 text-body-secondary text-uppercase small fw-semibold mb-2"><?= lang('Dashboard.pipeline') ?></h2>
+<?php endif ?>
+<?php if ($flow !== []) : ?>
+    <?= view('dashboard/_pipeline_flow', ['flow' => $flow]) ?>
+<?php endif ?>
+<?php if ($pipeline !== []) : ?>
     <div class="row g-3 mb-4">
         <?php foreach ($pipeline as $card) : ?>
             <div class="col-12 col-sm-6 col-xl-3">
